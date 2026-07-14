@@ -22,10 +22,11 @@
         {
           "foreground": "#D0666F",
           "properties": {
-            "branch_icon": ""
+            "branch_icon": "",
+            "fetch_status": true
           },
           "style": "plain",
-          "template": " <#5FAAE8>git:(</>{{ .HEAD }}<#5FAAE8>)</>",
+          "template": " <#5FAAE8>git:(</>{{ .HEAD }}{{ if or .Working.Changed .Staging.Changed }} <red>{{ if .Working.Changed }}{{ .Working.String }}{{ end }}{{ if and .Working.Changed .Staging.Changed }} {{ end }}{{ if .Staging.Changed }}{{ .Staging.String }}{{ end }}</>{{ else }} <green>o</>{{ end }}{{ if or (gt .Ahead 0) (gt .Behind 0) }} <cyan>{{ .BranchStatus }}</>{{ end }}<#5FAAE8>)</>",
           "type": "git"
         },
         {
