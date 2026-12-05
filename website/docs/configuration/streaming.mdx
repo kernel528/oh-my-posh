@@ -62,9 +62,23 @@ oh-my-posh init pwsh --config ~/.mytheme.omp.json | Invoke-Expression
 
 :::
 
+:::info
+To enable streaming for a theme you don't control, such as a bundled theme, set
+`POSH_STREAMING` to the timeout in milliseconds before initializing Oh My Posh. A
+`streaming` value in the configuration takes precedence, and the variable accepts the same
+timeout as the property:
+
+```powershell
+$env:POSH_STREAMING = 100
+
+oh-my-posh init pwsh --config ~/.mytheme.omp.json | Invoke-Expression
+```
+
+:::
+
 ## Shell support
 
-Streaming is supported in `powershell`, `zsh`, `fish` and `cmd`. For any other shell, the
+Streaming is supported in `powershell`, `zsh`, `fish`, `nu` and `cmd`. For any other shell, the
 setting has no effect and prompts render the classic way. The available functionality
 differs per shell:
 
@@ -75,6 +89,7 @@ differs per shell:
     { label: 'powershell', value: 'powershell', },
     { label: 'zsh', value: 'zsh', },
     { label: 'fish', value: 'fish', },
+    { label: 'nu', value: 'nu', },
     { label: 'cmd', value: 'cmd', },
   ]
 }>
@@ -120,6 +135,19 @@ streaming's own - see the note above for disabling streaming there.
 - the right prompt renders per prompt and is not streamed
 
 </TabItem>
+<TabItem value="nu">
+
+Requires Nushell `0.117.0` or later, which fixes updates that arrive before the prompt is drawn.
+
+- **live updates**: the prompt repaints in place as pending segments resolve, even while
+  you're already typing
+- **background process**: one Nushell job keeps `oh-my-posh serve` running across prompt cycles,
+  sends render requests through its mailbox, and updates the prompt with `commandline set-prompt`.
+  The job restarts automatically when it stops, streaming is disabled for the session when it stops
+  answering, and it is excluded from the prompt's job count
+- the transient prompt comes from the background process; the right prompt still renders per prompt
+
+</TabItem>
 <TabItem value="cmd">
 
 Requires [Clink][clink] v1.1.42 or later.
@@ -139,6 +167,11 @@ Requires [Clink][clink] v1.1.42 or later.
 
 ## Known limitations
 
+Transient prompts are pre-rendered by default, so time-sensitive templates reflect prompt creation rather than
+input submission. Set [`transient_prompt.pre_render`][transient-timing] to `false` to render them on demand instead.
+This preserves primary-prompt streaming but publishes prompt snapshots to the session cache and adds rendering work
+when input is submitted.
+
 The background process re-syncs its in-memory cache from disk before every render, so writes
 from another process (`toggle`, `enable`/`disable`) are picked up on the next prompt. There can
 still be a narrow window - a write that lands between the background process reading the cache
@@ -151,5 +184,6 @@ If you encounter issues or have suggestions for the streaming feature, please op
 
 [segment]: /docs/configuration/segment
 [transient]: /docs/configuration/transient
+[transient-timing]: /docs/configuration/transient#prompt-timing
 [clink]: https://chrisant996.github.io/clink/
 [issues]: https://github.com/JanDeDobbeleer/oh-my-posh/issues

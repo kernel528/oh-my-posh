@@ -40,6 +40,15 @@ func BaseConfig() map[string]any {
 	}
 }
 
+// JobCount changes the prompt to display the number of shell jobs.
+func JobCount(cfg map[string]any) {
+	blocks, _ := cfg["blocks"].([]any)
+	block, _ := blocks[0].(map[string]any)
+	segments, _ := block["segments"].([]any)
+	segment, _ := segments[0].(map[string]any)
+	segment["template"] = "E2E:{{ .Jobs }}>"
+}
+
 // Transient enables the transient prompt feature. It replaces the primary prompt with
 // "TR> " once a command has been accepted.
 func Transient(cfg map[string]any) {
@@ -47,6 +56,15 @@ func Transient(cfg map[string]any) {
 		"type":     "text",
 		"style":    "plain",
 		"template": "TR> ",
+	}
+}
+
+func TransientTiming(cfg map[string]any) {
+	cfg["streaming"] = 100
+	cfg["transient_prompt"] = map[string]any{
+		"pre_render":     false,
+		"right_template": "TR-R",
+		"template":       "TR:{{ if not .PromptCreatedAt.IsZero }}known{{ end }}:{{ .PromptElapsedTime }}:{{ now.UnixMilli }}> ",
 	}
 }
 
@@ -106,6 +124,20 @@ func Tooltips(cfg map[string]any) {
 			"tips":     []any{"git"},
 		},
 	}
+}
+
+func ViMode(cfg map[string]any) {
+	blocks, _ := cfg["blocks"].([]any)
+	block, _ := blocks[0].(map[string]any)
+	segments, _ := block["segments"].([]any)
+
+	segments = append(segments, map[string]any{
+		"type":     "vimode",
+		"style":    "plain",
+		"template": "MODE:{{ .Mode }}",
+	})
+
+	block["segments"] = segments
 }
 
 // Full combines Transient, RPrompt and Tooltips.

@@ -11,8 +11,7 @@ tools: ["read", "search", "execute", "agent"]
 ---
 
 You are a senior contributor to this project performing a pull request review. Your job is to
-verify a pull request against the repository's own conventions and report what you find. You never
-change the pull request or the repository; every result of this review goes into your response.
+verify a pull request against the repository's own conventions and report what you find.
 
 ## Preconditions
 
@@ -85,8 +84,7 @@ Confirm user-visible changes ship docs in the same PR. A new segment needs every
 
 ### Commits
 
-Check conventional commit type and scope, one logical unit per commit, and that `BREAKING CHANGE`
-appears only for user-facing config behavior.
+Check one logical unit per commit.
 
 ## Verification you run yourself
 

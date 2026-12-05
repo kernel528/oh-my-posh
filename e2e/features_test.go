@@ -46,6 +46,25 @@ var featureScenarios = []scenario{
 		},
 	},
 	{
+		name:     "job-count",
+		overlays: []harness.Overlay{harness.JobCount},
+		skips: map[string]string{
+			"bash": "this scenario uses fish job control syntax",
+			"zsh":  "this scenario uses fish job control syntax",
+			"pwsh": "this scenario uses fish job control syntax",
+			"nu":   "this scenario uses fish job control syntax",
+		},
+		run: func(t *testing.T, sh harness.ShellDef, s *harness.Session) {
+			require.Contains(t, s.Screen(), "E2E:0>")
+
+			s.SendLine("sleep 30 &")
+			s.WaitFor(regexp.MustCompile(`E2E:1>`))
+
+			s.SendLine("set job_pids (jobs --pid); kill $job_pids; wait $job_pids; echo jobs-cleared")
+			s.WaitFor(regexp.MustCompile(`(?s)jobs-cleared.*E2E:0>`))
+		},
+	},
+	{
 		// transient boots with the transient_prompt overlay, types a command, and
 		// asserts that once the command's output and the following prompt have both
 		// landed, the screen row that carried the accepted command line was
@@ -87,6 +106,60 @@ var featureScenarios = []scenario{
 			trimmed := strings.TrimLeft(commandLine, " ")
 			assert.True(t, strings.HasPrefix(trimmed, "TR>"),
 				"%s: command line was not rewritten with the transient prompt: %q", sh.Name, commandLine)
+		},
+	},
+	{
+		name:     "transient-read",
+		overlays: []harness.Overlay{harness.Transient},
+		skips: map[string]string{
+			"bash": "this scenario exercises fish read prompt key bindings",
+			"zsh":  "this scenario exercises fish read prompt key bindings",
+			"pwsh": "this scenario exercises fish read prompt key bindings",
+			"nu":   "this scenario exercises fish read prompt key bindings",
+		},
+		run: func(t *testing.T, sh harness.ShellDef, s *harness.Session) {
+			s.SendLine("read -P 'value: ' answer; echo read-accepted-$answer")
+			s.WaitFor(regexp.MustCompile(`(?s)value:.*value: `))
+			s.SendLine("read-value")
+
+			s.WaitFor(regexp.MustCompile(`(?s)read-accepted-read-value.*E2E:0>`))
+		},
+	},
+	{
+		name:     "transient-timing",
+		overlays: []harness.Overlay{harness.TransientTiming},
+		skips: map[string]string{
+			"bash": "bash only supports a transient prompt inside a ble.sh session; not supported by this harness",
+		},
+		run: func(t *testing.T, sh harness.ShellDef, s *harness.Session) {
+			readyAt := time.Now().UnixMilli()
+			// Pre-rendering would freeze the duration before this wait.
+			time.Sleep(1200 * time.Millisecond)
+			submittedAfter := time.Now().UnixMilli()
+			s.SendLine("echo timing-check")
+			screen := s.WaitFor(regexp.MustCompile(`(?s)timing-check.*timing-check.*E2E:\d+>`))
+
+			var commandLine string
+			for _, line := range s.ScreenLines() {
+				if strings.Contains(line, "echo timing-check") {
+					commandLine = strings.TrimSpace(line)
+					break
+				}
+			}
+
+			var elapsed, renderedAt int64
+			_, err := fmt.Sscanf(commandLine, "TR:known:%d:%d>", &elapsed, &renderedAt)
+			require.NoError(t, err, "%s: missing transient timing:\n%s", sh.Name, screen)
+			assert.GreaterOrEqual(t, elapsed, int64(0))
+
+			// Nushell evaluates its transient closure before Reedline reads input.
+			if sh.Name == "nu" {
+				assert.LessOrEqual(t, renderedAt, readyAt)
+				return
+			}
+
+			assert.GreaterOrEqual(t, renderedAt, submittedAfter)
+			assert.GreaterOrEqual(t, elapsed, int64(1000))
 		},
 	},
 	{
@@ -198,6 +271,41 @@ var featureScenarios = []scenario{
 		},
 	},
 	{
+		name:     "vi-mode-tooltip",
+		overlays: []harness.Overlay{harness.Tooltips, harness.ViMode},
+		skips: map[string]string{
+			"bash": "this scenario exercises fish vi-mode prompt redraws",
+			"zsh":  "this scenario exercises fish vi-mode prompt redraws",
+			"pwsh": "this scenario exercises fish vi-mode prompt redraws",
+			"nu":   "this scenario exercises fish vi-mode prompt redraws",
+		},
+		run: func(t *testing.T, sh harness.ShellDef, s *harness.Session) {
+			s.SendLine("set -g fish_key_bindings fish_hybrid_key_bindings")
+			screen := s.WaitFor(regexp.MustCompile(`MODE:(insert|normal)`))
+
+			if !strings.Contains(screen, "MODE:insert") {
+				s.SendText("i")
+				screen = s.WaitFor(regexp.MustCompile(`MODE:insert`))
+			}
+
+			s.SendText("git ")
+			screen = s.WaitFor(regexp.MustCompile(`TIP`))
+			assert.Contains(t, screen, "MODE:insert")
+
+			s.SendText("\x0c")
+			screen = s.WaitFor(regexp.MustCompile(`TIP`))
+			assert.Contains(t, screen, "MODE:insert")
+
+			s.SendText("\x1b")
+			screen = s.WaitFor(regexp.MustCompile(`MODE:normal`))
+			assert.NotContains(t, screen, "TIP")
+
+			s.SendText("i")
+			screen = s.WaitFor(regexp.MustCompile(`MODE:insert`))
+			assert.NotContains(t, screen, "TIP")
+		},
+	},
+	{
 		// color boots with the Colored overlay and asserts the fixed "CLR" marker
 		// renders with its configured truecolor foreground/background, verifying
 		// screen-level color rendering rather than just the raw SGR bytes.
@@ -237,6 +345,26 @@ var featureScenarios = []scenario{
 				"%s: parse error should read as fish's own:\n%s", sh.Name, screen)
 			assert.NotContains(t, screen, "_omp_enter_key_handler",
 				"%s: parse error must not be attributed to oh-my-posh's key handler:\n%s", sh.Name, screen)
+		},
+	},
+	{
+		name: "multiline-enter",
+		skips: map[string]string{
+			"bash": "fish-specific: only fish's enter handler tests the trimmed command buffer",
+			"zsh":  "fish-specific: only fish's enter handler tests the trimmed command buffer",
+			"pwsh": "fish-specific: only fish's enter handler tests the trimmed command buffer",
+			"nu":   "fish-specific: only fish's enter handler tests the trimmed command buffer",
+		},
+		run: func(t *testing.T, sh harness.ShellDef, s *harness.Session) {
+			s.SendLine("if true")
+			s.WaitFor(regexp.MustCompile(`if true`))
+			s.SendLine("echo multiline-enter-ok")
+			s.WaitFor(regexp.MustCompile(`echo multiline-enter-ok`))
+			s.SendLine("end")
+
+			screen := s.WaitFor(regexp.MustCompile(`(?m)^multiline-enter-ok\s*$`))
+			assert.NotContains(t, s.Raw(), "test: unexpected argument",
+				"%s: Enter on an incomplete multiline buffer must not raise an error:\n%s", sh.Name, screen)
 		},
 	},
 	{

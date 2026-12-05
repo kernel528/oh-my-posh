@@ -117,6 +117,8 @@ const (
 	GITVERSION SegmentType = "gitversion"
 	// GOLANG writes which go version is currently active
 	GOLANG SegmentType = "go"
+	// GPGAGENT shows the gpg-agent state, its unlocked keys and the git signing setup
+	GPGAGENT SegmentType = "gpgagent"
 	// GRADLE writes the active gradle version
 	GRADLE SegmentType = "gradle"
 	// HASKELL segment
@@ -215,6 +217,8 @@ const (
 	SITECORE SegmentType = "sitecore"
 	// SPOTIFY writes the SPOTIFY status for Mac
 	SPOTIFY SegmentType = "spotify"
+	// SSHAGENT shows the ssh-agent state and its loaded keys
+	SSHAGENT SegmentType = "sshagent"
 	// STATUS writes the last know command status
 	STATUS SegmentType = "status"
 	// STRAVA is a sports activity tracker
@@ -251,6 +255,8 @@ const (
 	UNO SegmentType = "uno"
 	// UNITY writes which Unity version is currently active
 	UNITY SegmentType = "unity"
+	// UNREAL writes the Unreal Engine version of the current project
+	UNREAL SegmentType = "unreal"
 	// UPGRADE lets you know if you can upgrade Oh My Posh
 	UPGRADE SegmentType = "upgrade"
 	// V writes the active vlang version

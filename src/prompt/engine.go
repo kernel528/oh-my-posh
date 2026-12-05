@@ -26,6 +26,8 @@ type Engine struct {
 	Env                   runtime.Environment
 	activeSegment         *config.Segment
 	Config                *config.Config
+	rpromptBlock          *config.Block
+	renderedSegments      map[string]uint8
 	stream                *streamCycle
 	previousActiveSegment *config.Segment
 	Overflow              config.Overflow
@@ -40,6 +42,7 @@ type Engine struct {
 	currentLineLength     int
 	cursorRow             int
 	cursorRun             int
+	envStreamingTimeout   int
 	Plain                 bool
 	forceRender           bool
 }
@@ -299,6 +302,7 @@ func (e *Engine) writeBlock(block *config.Block, blockText string, length int, r
 			e.currentLineLength += length
 			e.write(blockText)
 			e.appendCapturedRuns(nil, runs)
+			e.recordRenderedSegments(block)
 			return true
 		}
 
@@ -338,6 +342,7 @@ func (e *Engine) writeBlock(block *config.Block, blockText string, length int, r
 			e.write(padText)
 			e.write(blockText)
 			e.appendCapturedRuns(fillerRuns, runs)
+			e.recordRenderedSegments(block)
 			return true
 		}
 
@@ -347,10 +352,12 @@ func (e *Engine) writeBlock(block *config.Block, blockText string, length int, r
 
 		e.write(blockText)
 		e.appendCapturedRuns(gapRun(space), runs)
+		e.recordRenderedSegments(block)
 	case config.RPrompt:
 		e.rprompt = blockText
 		e.rpromptLength = length
 		e.rpromptRuns = runs
+		e.rpromptBlock = block
 	}
 
 	return true
@@ -900,6 +907,10 @@ func New(flags *runtime.Flags) *Engine {
 	return newEngine(cfg, env)
 }
 
+func NewWithConfig(cfg *config.Config, env runtime.Environment) *Engine {
+	return newEngine(cfg, env)
+}
+
 // newEngine builds an Engine from an already-loaded config, performing every step
 // New normally runs after config.Get: template/terminal init, flags.HasExtra,
 // prompt.Grow, and the per-shell rectifyTerminalWidth adjustments. Extracted so a
@@ -943,6 +954,11 @@ func newEngine(cfg *config.Config, env runtime.Environment) *Engine {
 		Plain:       flags.Plain,
 		forceRender: flags.Force || len(env.Getenv("POSH_FORCE_RENDER")) > 0,
 		prompt:      strings.Builder{},
+	}
+
+	// resolved here, once per engine, instead of reading the environment for every segment
+	if flags.Streaming {
+		eng.envStreamingTimeout = cfg.StreamingTimeout(env)
 	}
 
 	// Pre-allocate prompt builder capacity to reduce allocations during rendering

@@ -61,6 +61,8 @@ func (term *Terminal) Init(flags *Flags) {
 
 	term.setPwd()
 
+	term.setMaxColumnsLess()
+
 	term.cmdCache = &cache.Command{
 		Commands: maps.NewConcurrent[string](),
 	}
@@ -82,6 +84,14 @@ func (term *Terminal) Getenv(key string) string {
 	val := os.Getenv(key)
 	log.Debug(val)
 	return val
+}
+
+func (term *Terminal) Setenv(key, value string) {
+	defer log.Trace(time.Now(), key, value)
+
+	if err := os.Setenv(key, value); err != nil {
+		log.Error(err)
+	}
 }
 
 func (term *Terminal) Pwd() string {
@@ -814,7 +824,7 @@ func (term *Terminal) setPromptCount() {
 	// Only update the count if we're generating a primary prompt.
 	if term.CmdFlags.Type == PRIMARY {
 		count++
-		cache.Session.Set(cache.PROMPTCOUNTCACHE, count, cache.ONEDAY)
+		cache.Session.Set(cache.PROMPTCOUNTCACHE, count, cache.INFINITE)
 	}
 
 	term.CmdFlags.PromptCount = count
@@ -825,7 +835,7 @@ func (term *Terminal) CursorPosition() (row, col int) {
 		row = number
 	}
 
-	if number, err := strconv.Atoi(term.Getenv("POSH_CURSOR_COLUMN")); err != nil {
+	if number, err := strconv.Atoi(term.Getenv("POSH_CURSOR_COLUMN")); err == nil {
 		col = number
 	}
 

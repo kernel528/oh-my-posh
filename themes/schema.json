@@ -446,6 +446,7 @@
             "git",
             "gitversion",
             "go",
+            "gpgagent",
             "gradle",
             "haskell",
             "helm",
@@ -495,6 +496,7 @@
             "shell",
             "sitecore",
             "spotify",
+            "sshagent",
             "status",
             "strava",
             "svelte",
@@ -513,6 +515,7 @@
             "umbraco",
             "uno",
             "unity",
+            "unreal",
             "upgrade",
             "v",
             "vala",
@@ -2307,6 +2310,57 @@
                     ]
                   }
                 }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "gpgagent"
+              }
+            }
+          },
+          "then": {
+            "title": "GPG Agent Segment",
+            "description": "Display whether a gpg-agent is running, which of its keys are unlocked and how git signs commits.",
+            "properties": {
+              "options": {
+                "properties": {
+                  "cache_duration": {
+                    "$ref": "#/definitions/cache_duration",
+                    "default": "10s"
+                  },
+                  "fetch_keys": {
+                    "type": "boolean",
+                    "title": "Fetch Keys",
+                    "description": "Query the agent for its keys to populate .Count, .CachedCount, .Keys and .TTL. Every query reads the passphrase cache, which resets the idle timer of cached passphrases and keeps unlocked keys unlocked for longer than default-cache-ttl.",
+                    "default": false
+                  },
+                  "key_separator": {
+                    "type": "string",
+                    "title": "Key Separator",
+                    "description": "Text between rendered keys in .Keys.",
+                    "default": " "
+                  },
+                  "key_template": {
+                    "type": "string",
+                    "title": "Key Template",
+                    "description": "Template rendered per key known to the agent; exposes .Alias, .Cached, .Keygrip and .TTL. Keys that render empty are left out of .Keys.",
+                    "default": "{{ if .Cached }}{{ or .Alias .Keygrip }}{{ end }}"
+                  },
+                  "mapped_keys": {
+                    "type": "object",
+                    "title": "Mapped Keys",
+                    "description": "Map of key keygrip to the text exposed as .Alias in key_template.",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "default": {}
+                  }
+                },
+                "unevaluatedProperties": false
               }
             }
           }
@@ -4595,6 +4649,47 @@
           "if": {
             "properties": {
               "type": {
+                "const": "sshagent"
+              }
+            }
+          },
+          "then": {
+            "title": "SSH Agent Segment",
+            "description": "Display whether an ssh-agent is running and which SSH keys are loaded.",
+            "properties": {
+              "options": {
+                "properties": {
+                  "key_separator": {
+                    "type": "string",
+                    "title": "Key Separator",
+                    "description": "Text between rendered keys in .Keys.",
+                    "default": " "
+                  },
+                  "key_template": {
+                    "type": "string",
+                    "title": "Key Template",
+                    "description": "Template rendered per loaded key; exposes .Alias, .Bits, .Comment, .Fingerprint and .Type. Keys that render empty are left out of .Keys.",
+                    "default": "{{ or .Alias .Comment }}"
+                  },
+                  "mapped_keys": {
+                    "type": "object",
+                    "title": "Mapped Keys",
+                    "description": "Map of key fingerprint (SHA256:...) to the text exposed as .Alias in key_template.",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "default": {}
+                  }
+                },
+                "unevaluatedProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
                 "const": "status"
               }
             }
@@ -4990,23 +5085,11 @@
                     "description": "Show the segment even when Timewarrior is not tracking.",
                     "default": false
                   },
-                  "annotation_max_length": {
-                    "type": "integer",
-                    "title": "Maximum Annotation Length",
-                    "description": "Maximum Unicode character count of Annotation, including the ellipsis. Zero or negative disables truncation.",
-                    "default": 48
-                  },
                   "command": {
                     "type": "string",
                     "title": "Timewarrior Command",
                     "description": "The Timewarrior executable to use.",
                     "default": "timew"
-                  },
-                  "ellipsis": {
-                    "type": "string",
-                    "title": "Ellipsis",
-                    "description": "Suffix for truncated annotations, included in annotation_max_length.",
-                    "default": "\u2026"
                   },
                   "tag_format": {
                     "type": "string",
@@ -5135,6 +5218,19 @@
                 "unevaluatedProperties": false
               }
             }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "unreal"
+              }
+            }
+          },
+          "then": {
+            "title": "Unreal Engine Segment",
+            "description": "Display the Unreal Engine version associated with the current project or engine checkout."
           }
         },
         {
@@ -5657,6 +5753,12 @@
           }
         ],
         "properties": {
+          "hide_if_segment": {
+            "type": "boolean",
+            "title": "Hide when the corresponding segment is already in the prompt",
+            "description": "Skip this tooltip when a segment with the same alias, or type when no alias is set, is present in the cached primary prompt.",
+            "default": false
+          },
           "tips": {
             "type": "array",
             "title": "The commands for which you want the segment to show",
@@ -5677,6 +5779,12 @@
       "anyOf": [
         {
           "properties": {
+            "pre_render": {
+              "type": "boolean",
+              "title": "Pre-render",
+              "description": "Render the transient prompt ahead of time when streaming. Set to false to evaluate time-sensitive templates when the primary prompt is replaced instead. Nushell evaluates transient prompts before reading input regardless of this option.",
+              "default": true
+            },
             "filler": {
               "$ref": "#/definitions/filler"
             },

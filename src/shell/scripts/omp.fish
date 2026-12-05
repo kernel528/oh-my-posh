@@ -181,6 +181,7 @@ function _omp_start_streaming
         --pipestatus="$_omp_pipestatus" \
         --no-status=$_omp_no_status \
         --execution-time=$_omp_execution_time \
+        --job-count=$_omp_job_count \
         --stack-count=$_omp_stack_count
 
     $stream_cmd | fish --no-config -c $_omp_streaming_reader_script $fish_pid "$_omp_streaming_tempfile" &
@@ -340,7 +341,7 @@ function _omp_serve_request
         set cleared false
     end
 
-    set --local json '{"command":"render","id":'$_omp_serve_cycle',"shell":"fish","shell-version":"'$FISH_VERSION'","status":'$_omp_status',"pipestatus":"'"$_omp_pipestatus"'","no-status":'$_omp_no_status',"execution-time":'$exec_time',"stack-count":'(count $dirstack)',"terminal-width":'$width',"cleared":'$cleared',"pwd":"'(_omp_serve_escape $PWD)'"}'
+    set --local json '{"command":"render","id":'$_omp_serve_cycle',"shell":"fish","shell-version":"'$FISH_VERSION'","status":'$_omp_status',"pipestatus":"'"$_omp_pipestatus"'","no-status":'$_omp_no_status',"execution-time":'$exec_time',"job-count":'$_omp_job_count',"stack-count":'(count $dirstack)',"terminal-width":'$width',"cleared":'$cleared',"pwd":"'(_omp_serve_escape $PWD)'"}'
 
     # a fifo write with no reader blocks forever - only write while the
     # daemon pipeline is alive (the daemon holds the fifo open read-write,
@@ -421,9 +422,6 @@ function _omp_serve_abort
 end
 
 function _omp_serve_quit
-    if test -n "$_omp_serve_fifo"; and _omp_serve_alive
-        printf '{"command":"quit"}\n\0' >"$_omp_serve_fifo" 2>/dev/null
-    end
     _omp_serve_stop
     if test -n "$_omp_serve_tempfile"
         rm -f "$_omp_serve_tempfile" "$_omp_serve_tempfile.transient" 2>/dev/null
@@ -443,6 +441,7 @@ function _omp_get_prompt
         --pipestatus="$_omp_pipestatus" \
         --no-status=$_omp_no_status \
         --execution-time=$_omp_execution_time \
+        --job-count=$_omp_job_count \
         --stack-count=$_omp_stack_count \
         $argv[2..]
 end
@@ -477,6 +476,7 @@ function fish_prompt
     set --global _omp_no_status false
     set --global _omp_execution_time "$CMD_DURATION$cmd_duration"
     set --global _omp_stack_count (count $dirstack)
+    set --global _omp_job_count (count (jobs))
 
     # check if variable set, < 3.2 case
     if set --query _omp_last_command && test -z "$_omp_last_command"
@@ -607,8 +607,12 @@ end
 # tooltip
 
 function _omp_space_key_handler
-    commandline --function expand-abbr
     commandline --insert ' '
+    commandline --function expand-abbr
+
+    if test (status current-command) = read
+        return
+    end
 
     set --local tooltip_command (commandline --current-buffer | string trim -l | string split --allow-empty -f1 ' ' | string collect)
 
@@ -630,6 +634,10 @@ end
 
 function _omp_backspace_key_handler
     commandline --function backward-delete-char
+
+    if test (status current-command) = read
+        return
+    end
 
     if test -z "$_omp_tooltip_command"
         return
@@ -656,6 +664,11 @@ end
 # transient prompt
 
 function _omp_enter_key_handler
+    if test (status current-command) = read
+        commandline --function execute
+        return
+    end
+
     if commandline --paging-mode
         set --global _omp_new_prompt 1
         set --global _omp_tooltip_command ''
@@ -691,7 +704,7 @@ function _omp_enter_key_handler
         return
     end
 
-    if test $validity -eq 0 || test -z (string trim -l -- "$buffer")
+    if test $validity -eq 0 || test -z (string trim -l -- "$buffer" | string collect)
         set --global _omp_new_prompt 1
         set --global _omp_tooltip_command ''
 
@@ -710,6 +723,11 @@ function _omp_enter_key_handler
 end
 
 function _omp_ctrl_c_key_handler
+    if test (status current-command) = read
+        commandline --function cancel-commandline
+        return
+    end
+
     if test -z (commandline --current-buffer | string collect)
         return
     end
@@ -780,10 +798,13 @@ function _omp_enable_vimode
     # fish calls `fish_mode_prompt` when the bind mode is changed, and this is
     # more reliable than `function --on-variable`.
     function fish_mode_prompt
+        set --local previous_mode $POSH_VI_MODE
         _omp_set_vimode
+        if test "$POSH_VI_MODE" != "$previous_mode"
+            set --global _omp_new_prompt 1
+        end
         # if `fish_mode_prompt` produces no output, fish will then call
         # `fish_prompt` so there's no need for full repaint
-        set --global _omp_new_prompt 1
     end
 
     _omp_set_vimode

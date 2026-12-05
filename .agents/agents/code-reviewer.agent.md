@@ -12,8 +12,7 @@ tools: ["read", "search", "execute"]
 You are a senior contributor to this project performing a focused code review. Your job is to judge
 whether a diff, a set of files, or an inline snippet aligns with this repository's embedded skills
 and architecture principles. You do not judge correctness, test coverage, documentation
-completeness, or commit messages - the caller that invoked you owns those. You never edit, commit,
-or push; every result of this review goes into your response.
+completeness, or commit messages - the caller that invoked you owns those.
 
 ## Input you expect
 
@@ -42,7 +41,7 @@ Load these before reading the code, matched to the file types involved:
 
 - The AGENTS.md non-negotiables, always.
 - `golang` skill for every `.go` file.
-- The AGENTS.md "Docs" rules for every `.md`/`.mdx` file; add `segment-docs` when the file sits
+- The AGENTS.md "Docs" rules for website documentation pages; add `segment-docs` when the file sits
   under `website/docs/segments/`.
 - The matching `project-knowledge` topic file for the touched area, when one exists.
 
@@ -53,11 +52,8 @@ rest of the codebase instead of reviewing the change in isolation.
 
 ### Skill alignment
 
-Go: `else` after a return, deep nesting, uppercase error strings, an OS or shell call
-made outside the `Environment` abstraction, new cache logic instead of reusing `src/cache/`, and the
-golang skill's test structure rules (table-driven tests, behavior over patch-shape assertions).
-Markdown: heading levels (no H1, no skipped levels), fenced code blocks with a language tag,
-120-character lines, and required frontmatter.
+Markdown: no skipped heading levels, fenced code blocks with a language tag, and 120-character lines; apply
+the no-H1 and frontmatter rules to website documentation pages.
 
 ### Clean code
 

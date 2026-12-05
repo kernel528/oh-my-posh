@@ -45,7 +45,7 @@ Read before work:
 | `src/prompt/`                 | Rendering engine                                                             |
 | `src/runtime/`                | `Environment` abstraction and its mock                                       |
 | `src/cache/`                  | TTL, file, and command-path caching; do not build another cache              |
-| `src/cli/`                    | CLI commands on `src/cmdtree`, registered in `root.go`                       |
+| `src/cli/`                    | CLI commands on `src/cmdtree`; registered by command-file `init()`           |
 | `src/shell/`                  | `oh-my-posh init <shell>`; `scripts/` are embedded, so rebuild after editing |
 | `themes/`                     | Bundled themes, validated against `themes/schema.json`                       |
 | `website/`                    | Docusaurus docs; segment pages live in `website/docs/segments/<category>/`   |
@@ -63,15 +63,18 @@ golangci-lint run
 npm run build    # before a docs pull request
 ```
 
-The Stop hook (`.agents/hooks/main.go`) formats the changed files, runs `modernize`, `fieldalignment`, `golangci-lint`,
-`go test`, `markdownlint`, and the `else` check, and builds, lints, and analyzes platform-specific code for the other
-operating systems. Fix what it reports; never run `fieldalignment -fix`. `.claude/settings.json` and
+For uncached changes, the Stop hook (`.agents/hooks/main.go`) formats changed Go files under `src/` and Markdown
+files, and runs `modernize`, `fieldalignment`, `go test`, `markdownlint`, and the `else` check on selected scopes.
+`golangci-lint` runs when installed. For platform-specific Go changes it also builds other operating systems and
+lints/analyzes them when the tools are installed.
+Fix what it reports; never run `fieldalignment -fix`. `.claude/settings.json` and
 `.github/hooks/quality.json` both wire it, so change them together.
 
 ## Docs
 
-Docs pages have no H1, because the front-matter `title` renders as the heading; use only H2 and H3. Wrap lines at 120
-characters. Use the `segment-create` skill for a new segment and `segment-docs` for its documentation.
+Docs pages have no H1, because the front-matter `title` renders as the heading; use H2 and H3, with H4 for nested
+template-property types. Wrap lines at 120 characters. Use the `segment-create` skill for a new segment and
+`segment-docs` for its documentation.
 
 - `src/` - Go module: `segments/`, `prompt/`, `runtime/`
 - `themes/` - Bundled JSON theme files

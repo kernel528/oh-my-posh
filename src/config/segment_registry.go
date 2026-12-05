@@ -70,6 +70,7 @@ func init() {
 	gob.Register(&segments.Commit{})
 	gob.Register(&segments.GitVersion{})
 	gob.Register(&segments.Golang{})
+	gob.Register(&segments.GPGAgent{})
 	gob.Register(&segments.Gradle{})
 	gob.Register(&segments.Haskell{})
 	gob.Register(&segments.Helm{})
@@ -114,6 +115,7 @@ func init() {
 	gob.Register(&segments.Shell{})
 	gob.Register(&segments.Sitecore{})
 	gob.Register(&segments.Spotify{})
+	gob.Register(&segments.SSHAgent{})
 	gob.Register(&segments.Status{})
 	gob.Register(&segments.Strava{})
 	gob.Register(&segments.Svelte{})
@@ -132,6 +134,7 @@ func init() {
 	gob.Register(&segments.Umbraco{})
 	gob.Register(&segments.Uno{})
 	gob.Register(&segments.Unity{})
+	gob.Register(&segments.Unreal{})
 	gob.Register(&segments.Upgrade{})
 	gob.Register(&segments.UpgradeCache{})
 	gob.Register(&segments.VIMode{})
@@ -188,6 +191,7 @@ var Segments = map[SegmentType]func() SegmentWriter{
 	GIT:             func() SegmentWriter { return &segments.Git{} },
 	GITVERSION:      func() SegmentWriter { return &segments.GitVersion{} },
 	GOLANG:          func() SegmentWriter { return &segments.Golang{} },
+	GPGAGENT:        func() SegmentWriter { return &segments.GPGAgent{} },
 	GRADLE:          func() SegmentWriter { return &segments.Gradle{} },
 	HASKELL:         func() SegmentWriter { return &segments.Haskell{} },
 	HELM:            func() SegmentWriter { return &segments.Helm{} },
@@ -237,6 +241,7 @@ var Segments = map[SegmentType]func() SegmentWriter{
 	SHELL:           func() SegmentWriter { return &segments.Shell{} },
 	SITECORE:        func() SegmentWriter { return &segments.Sitecore{} },
 	SPOTIFY:         func() SegmentWriter { return &segments.Spotify{} },
+	SSHAGENT:        func() SegmentWriter { return &segments.SSHAgent{} },
 	STATUS:          func() SegmentWriter { return &segments.Status{} },
 	STRAVA:          func() SegmentWriter { return &segments.Strava{} },
 	SVELTE:          func() SegmentWriter { return &segments.Svelte{} },
@@ -255,6 +260,7 @@ var Segments = map[SegmentType]func() SegmentWriter{
 	UMBRACO:         func() SegmentWriter { return &segments.Umbraco{} },
 	UNO:             func() SegmentWriter { return &segments.Uno{} },
 	UNITY:           func() SegmentWriter { return &segments.Unity{} },
+	UNREAL:          func() SegmentWriter { return &segments.Unreal{} },
 	UPGRADE:         func() SegmentWriter { return &segments.Upgrade{} },
 	V:               func() SegmentWriter { return segments.NewLanguage(string(V)) },
 	VALA:            func() SegmentWriter { return segments.NewLanguage(string(VALA)) },

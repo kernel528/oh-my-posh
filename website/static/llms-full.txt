@@ -2,7 +2,7 @@
 
 > Oh My Posh is the most customizable and fastest prompt theme engine for any shell.
 > It renders beautifully themed prompts displaying Git status, language versions, cloud context,
-> system metrics and more — 120 segments in all — on Windows, macOS, and Linux.
+> system metrics and more on Windows, macOS, and Linux.
 
 Website: https://ohmyposh.dev
 Repository: https://github.com/JanDeDobbeleer/oh-my-posh
@@ -18,7 +18,7 @@ JSON/YAML/TOML configuration file works across PowerShell, Bash, Zsh, Fish, Nu (
 Cmd (via Clink), Elvish, and Xonsh — on Windows, macOS, and Linux.
 
 Key features:
-- 120 prompt segments (Git, language runtimes, cloud, system metrics, and more)
+- Prompt segments for Git, language runtimes, cloud, system metrics, and more
 - Blazing-fast rendering with async support and smart caching
 - Full Unicode, emoji, and Nerd Font icon support
 - Transient and tooltip prompts
@@ -214,7 +214,7 @@ curl -X POST https://ohmyposh.dev/api/mcp \
 - `oh-my-posh` not found — restart terminal or add install directory to `$PATH`
 - PowerShell execution policy error — run `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope LocalMachine`
 - Fish version error — upgrade to Fish 4.1.0+
-- Nu version error — upgrade to Nushell v0.104.0+
+- Nu version error — upgrade to Nushell v0.117.0+
 - macOS bash error — update bash with `brew install bash`
 
 Full FAQ: https://ohmyposh.dev/docs/faq

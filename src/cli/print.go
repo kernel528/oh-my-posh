@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/jandedobbeleer/oh-my-posh/src/cache"
 	"github.com/jandedobbeleer/oh-my-posh/src/prompt"
@@ -13,17 +14,19 @@ import (
 )
 
 var (
-	pwd           string
-	pswd          string
-	status        int
-	pipestatus    string
-	timing        float64
-	stackCount    int
-	terminalWidth int
-	eval          bool
-	cleared       bool
-	jobCount      int
-	saveCache     bool
+	pwd            string
+	pswd           string
+	status         int
+	pipestatus     string
+	timing         float64
+	stackCount     int
+	terminalWidth  int
+	maxColumnsLess int
+	eval           bool
+	cleared        bool
+	jobCount       int
+	saveCache      bool
+	viModes        string
 
 	command      string
 	shellVersion string
@@ -70,27 +73,29 @@ func createPrintCmd() *cmdtree.Command {
 			}
 
 			flags := &runtime.Flags{
-				ConfigPath:    configFlag,
-				PWD:           pwd,
-				PSWD:          pswd,
-				ErrorCode:     status,
-				PipeStatus:    pipestatus,
-				ExecutionTime: timing,
-				StackCount:    stackCount,
-				TerminalWidth: terminalWidth,
-				Eval:          eval,
-				Shell:         shellName,
-				ShellVersion:  shellVersion,
-				Plain:         plain,
-				Type:          args[0],
-				Cleared:       cleared,
-				NoExitCode:    noStatus,
-				Column:        column,
-				JobCount:      jobCount,
-				IsPrimary:     args[0] == prompt.PRIMARY,
-				Escape:        escape,
-				Force:         force,
-				Interrupted:   interrupted,
+				ConfigPath:     configFlag,
+				PWD:            pwd,
+				PSWD:           pswd,
+				ErrorCode:      status,
+				PipeStatus:     pipestatus,
+				ExecutionTime:  timing,
+				StackCount:     stackCount,
+				TerminalWidth:  terminalWidth,
+				MaxColumnsLess: maxColumnsLess,
+				Eval:           eval,
+				Shell:          shellName,
+				ShellVersion:   shellVersion,
+				Plain:          plain,
+				Type:           args[0],
+				Cleared:        cleared,
+				NoExitCode:     noStatus,
+				Column:         column,
+				JobCount:       jobCount,
+				IsPrimary:      args[0] == prompt.PRIMARY,
+				Escape:         escape,
+				Force:          force,
+				Interrupted:    interrupted,
+				VIModes:        strings.FieldsFunc(viModes, func(r rune) bool { return r == ',' }),
 			}
 
 			if err := applyDataFile(flags, cmd.Flags().Changed); err != nil {
@@ -152,6 +157,7 @@ func createPrintCmd() *cmdtree.Command {
 	printCmd.Flags().Float64Var(&timing, "execution-time", 0, "timing of the last command")
 	printCmd.Flags().IntVarP(&stackCount, "stack-count", "s", 0, "number of locations on the stack")
 	printCmd.Flags().IntVarP(&terminalWidth, "terminal-width", "w", 0, "width of the terminal")
+	addMaxColumnsLessFlag(printCmd)
 	printCmd.Flags().StringVar(&command, "command", "", "tooltip command")
 	printCmd.Flags().BoolVar(&cleared, "cleared", false, "do we have a clear terminal or not")
 	printCmd.Flags().BoolVar(&eval, "eval", false, "output the prompt for eval")
@@ -161,10 +167,17 @@ func createPrintCmd() *cmdtree.Command {
 	printCmd.Flags().BoolVar(&escape, "escape", true, "escape the ANSI sequences for the shell")
 	printCmd.Flags().BoolVarP(&force, "force", "f", false, "force rendering the segments")
 	printCmd.Flags().StringVar(&dataPath, "data", "", "path to a template data file (json/yaml/toml) to render with")
+	printCmd.Flags().StringVar(&viModes, "vi-modes", "", "comma separated vi modes: print the primary prompt for each as a JSON object of mode to prompt")
 	printCmd.Flags().BoolVar(&interrupted, "interrupted", false, "the command was interrupted")
 
 	// Hide flags that are for internal use only.
 	_ = printCmd.Flags().MarkHidden("save-cache")
+	_ = printCmd.Flags().MarkHidden("vi-modes")
 
 	return printCmd
+}
+
+func addMaxColumnsLessFlag(cmd *cmdtree.Command) {
+	cmd.Flags().IntVar(&maxColumnsLess, "max-columns-less", 0,
+		"number of columns to subtract from the terminal width, POSH_MAX_COLUMNS_LESS is used when unset")
 }

@@ -50,6 +50,7 @@ type Segment struct {
 	Options       options.Map `json:"options,omitempty" toml:"options,omitempty" yaml:"options,omitempty"`
 	Properties    options.Map `json:"-" toml:"properties,omitempty" yaml:"-"`
 	Cache         *Cache      `json:"cache,omitempty" toml:"cache,omitempty" yaml:"cache,omitempty"`
+	PreRender     *Bool       `json:"pre_render,omitempty" toml:"pre_render,omitempty" yaml:"pre_render,omitempty"`
 	presentFields map[string]bool
 	// text is where the rendered text lives when there is no writer to hold it: the writer
 	// normally stores it (SegmentWriter.SetText/Text), which a build with no writers cannot do.
@@ -112,6 +113,7 @@ type Segment struct {
 	Toggled             bool `json:"toggled,omitempty" toml:"toggled,omitempty" yaml:"toggled,omitempty"`
 	Killed              bool `json:"-" toml:"-" yaml:"-"`
 	Interactive         bool `json:"interactive,omitempty" toml:"interactive,omitempty" yaml:"interactive,omitempty"`
+	HideIfSegment       bool `json:"hide_if_segment,omitempty" toml:"hide_if_segment,omitempty" yaml:"hide_if_segment,omitempty"`
 	MultilineKeepPrompt bool `json:"multiline_keepprompt,omitempty" toml:"multiline_keepprompt,omitempty" yaml:"multiline_keepprompt,omitempty"`
 	foregroundResolved  bool
 	backgroundResolved  bool
@@ -201,6 +203,13 @@ func (segment *Segment) Name() string {
 
 	segment.name = name
 	return name
+}
+
+// Refresh executes the segment again without running the rest of the prompt. The resolved style
+// is cleared because it can depend on the state the writer picks up again.
+func (segment *Segment) Refresh(env runtime.Environment) {
+	segment.styleCache = ""
+	segment.Execute(env)
 }
 
 func (segment *Segment) Execute(env runtime.Environment) {

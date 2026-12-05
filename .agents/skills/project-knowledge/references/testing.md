@@ -4,7 +4,6 @@
 
 - `src/shell/scripts/` is embedded at build time: rebuild the binary after every script edit, then inspect what
   users source with `oh-my-posh init <shell> --print`.
-- A script function is dead code unless `src/shell/<shell>.go` emits its activation line for the enabled feature.
 
 ## e2e harness (`e2e/`, see `e2e/README.md`)
 
@@ -15,6 +14,15 @@
 - go-pty's Windows `Cmd` resolves bare names relative to `Cmd.Dir`; pass absolute binary paths.
 - On Windows, `bash` on PATH is System32's WSL launcher; `harness.LookupShellBinary` derives Git Bash from
   `git.exe`.
+- Nushell evaluates `TRANSIENT_PROMPT_COMMAND` before Reedline reads input. Test its render timestamp against
+  prompt readiness, not submission; `pre_render` only controls Oh My Posh's own streaming pre-render.
+- Keep Nushell daemon handles and cycle counters in `hooks.pre_prompt`, not `PROMPT_COMMAND`: prompt closures
+  discard environment changes after evaluation. Use the prompt closure only to return the prepared prompt.
+- Reedline swaps `PROMPT_INDICATOR_VI_INSERT` and `PROMPT_INDICATOR_VI_NORMAL` itself on a mode change,
+  multiline strings and typed input included, so vi and helix mode render every variant up front.
+  `commandline set-prompt` tags and job ids must be positive.
+- Decode external Nushell protocol records with `lines | each { from json }`; `split row` does not incrementally
+  frame an external byte stream. Parenthesize multiline external invocations so trailing flags are not expressions.
 
 ## WSL
 
@@ -41,7 +49,7 @@
 
 - One `bufio.Scanner` per pipe, ever; a second scanner loses buffered data.
 - Never treat wall-clock silence as "records done": cold-cache CI runs exceed any fixed gap. Wait for a record that
-  proves the assertion (the cycle's transient record comes last) and keep a timeout only as a hang bound. Reproduce
+  proves the assertion and keep a timeout only as a hang bound. Reproduce
   with `go clean -cache && go test -count=1 ./...`.
 
 ## Windows Terminal and ConPTY

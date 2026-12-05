@@ -3913,7 +3913,8 @@
       "profile": "https://github.com/dhanush0x96c",
       "contributions": [
         "code",
-        "doc"
+        "doc",
+        "design"
       ]
     },
     {
@@ -3951,6 +3952,73 @@
       "profile": "https://github.com/thelastbackspace",
       "contributions": [
         "code"
+      ]
+    },
+    {
+      "login": "elreydetodo",
+      "name": "Martin Meyer",
+      "avatar_url": "https://avatars.githubusercontent.com/u/711560?v=4",
+      "profile": "https://github.com/elreydetodo",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "eavendano",
+      "name": "Emanuel ",
+      "avatar_url": "https://avatars.githubusercontent.com/u/4459373?v=4",
+      "profile": "https://github.com/eavendano",
+      "contributions": [
+        "design"
+      ]
+    },
+    {
+      "login": "gemidriver",
+      "name": "Brad",
+      "avatar_url": "https://avatars.githubusercontent.com/u/50426477?v=4",
+      "profile": "https://github.com/gemidriver",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "suiso11",
+      "name": "mo1",
+      "avatar_url": "https://avatars.githubusercontent.com/u/71627189?v=4",
+      "profile": "https://github.com/suiso11",
+      "contributions": [
+        "code",
+        "doc"
+      ]
+    },
+    {
+      "login": "rcoscali",
+      "name": "Rémi COHEN-SCALI",
+      "avatar_url": "https://avatars.githubusercontent.com/u/4035461?v=4",
+      "profile": "https://github.com/rcoscali",
+      "contributions": [
+        "code",
+        "doc",
+        "design"
+      ]
+    },
+    {
+      "login": "b84330808",
+      "name": "Wei-Lun Li",
+      "avatar_url": "https://avatars.githubusercontent.com/u/6395743?v=4",
+      "profile": "https://weilunli.me/",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "timo-cingoez",
+      "name": "Timo Cingöz",
+      "avatar_url": "https://avatars.githubusercontent.com/u/74356590?v=4",
+      "profile": "https://github.com/timo-cingoez",
+      "contributions": [
+        "code",
+        "doc"
       ]
     }
   ],

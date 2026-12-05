@@ -46,6 +46,9 @@
                 "additionalProperties": false,
                 "type": "object"
               },
+              "pre_render": {
+                "type": "boolean"
+              },
               "alias": {
                 "type": "string"
               },
@@ -152,6 +155,9 @@
                 "type": "boolean"
               },
               "interactive": {
+                "type": "boolean"
+              },
+              "hide_if_segment": {
                 "type": "boolean"
               },
               "multiline_keepprompt": {
@@ -199,6 +205,9 @@
                 "additionalProperties": false,
                 "type": "object"
               },
+              "pre_render": {
+                "type": "boolean"
+              },
               "alias": {
                 "type": "string"
               },
@@ -305,6 +314,9 @@
                 "type": "boolean"
               },
               "interactive": {
+                "type": "boolean"
+              },
+              "hide_if_segment": {
                 "type": "boolean"
               },
               "multiline_keepprompt": {
@@ -331,6 +343,9 @@
                 "additionalProperties": false,
                 "type": "object"
               },
+              "pre_render": {
+                "type": "boolean"
+              },
               "alias": {
                 "type": "string"
               },
@@ -437,6 +452,9 @@
                 "type": "boolean"
               },
               "interactive": {
+                "type": "boolean"
+              },
+              "hide_if_segment": {
                 "type": "boolean"
               },
               "multiline_keepprompt": {
@@ -463,6 +481,9 @@
                 "additionalProperties": false,
                 "type": "object"
               },
+              "pre_render": {
+                "type": "boolean"
+              },
               "alias": {
                 "type": "string"
               },
@@ -569,6 +590,9 @@
                 "type": "boolean"
               },
               "interactive": {
+                "type": "boolean"
+              },
+              "hide_if_segment": {
                 "type": "boolean"
               },
               "multiline_keepprompt": {
@@ -595,6 +619,9 @@
                 "additionalProperties": false,
                 "type": "object"
               },
+              "pre_render": {
+                "type": "boolean"
+              },
               "alias": {
                 "type": "string"
               },
@@ -701,6 +728,9 @@
                 "type": "boolean"
               },
               "interactive": {
+                "type": "boolean"
+              },
+              "hide_if_segment": {
                 "type": "boolean"
               },
               "multiline_keepprompt": {
@@ -830,6 +860,9 @@
                         "additionalProperties": false,
                         "type": "object"
                       },
+                      "pre_render": {
+                        "type": "boolean"
+                      },
                       "alias": {
                         "type": "string"
                       },
@@ -938,6 +971,9 @@
                       "interactive": {
                         "type": "boolean"
                       },
+                      "hide_if_segment": {
+                        "type": "boolean"
+                      },
                       "multiline_keepprompt": {
                         "type": "boolean"
                       }
@@ -988,6 +1024,9 @@
                   },
                   "additionalProperties": false,
                   "type": "object"
+                },
+                "pre_render": {
+                  "type": "boolean"
                 },
                 "alias": {
                   "type": "string"
@@ -1095,6 +1134,9 @@
                   "type": "boolean"
                 },
                 "interactive": {
+                  "type": "boolean"
+                },
+                "hide_if_segment": {
                   "type": "boolean"
                 },
                 "multiline_keepprompt": {
