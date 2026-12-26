@@ -5,8 +5,8 @@ import (
 	"errors"
 	"reflect"
 	"sort"
-	"strconv"
 	"strings"
+	"sync"
 	"text/template"
 	"text/template/parse"
 	"unicode"
@@ -57,47 +57,51 @@ func (t *renderer) release() {
 	renderPool.Put(t)
 }
 
-// Encodes the raw (unpatched) template text, the trust level (parsed
-// templates are bound to a func map at Parse time, so a trusted and a
-// restricted render of identical text must never share a cache entry), and,
-// when context is non-nil, the reflect.Type of the context so that two
-// different struct types whose patchTemplate output would differ (via
-// hasField) get separate cache entries. For map[string]any contexts the key
-// also includes the sorted exported key names, since patchTemplate output
-// depends on which keys are present.
-func templateCacheKey(rawText string, trusted bool, ctx any) string {
-	key := rawText + "\x00" + strconv.FormatBool(trusted)
+// Holds everything a parsed template depends on: the raw (unpatched) text, the
+// trust level (parsed templates are bound to a func map at Parse time, so a
+// trusted and a restricted render of identical text must never share a cache
+// entry), and what patchTemplate reads from the context (via hasField): its
+// type or, for a map[string]any, which exported keys are present.
+type templateKey struct {
+	contextType reflect.Type
+	text        string
+	mapKeys     string
+	trusted     bool
+}
 
-	if ctx == nil {
+func newTemplateKey(text *Text) templateKey {
+	key := templateKey{
+		contextType: reflect.TypeOf(text.context),
+		text:        text.template,
+		trusted:     text.trusted,
+	}
+
+	m, ok := text.context.(map[string]any)
+	if !ok {
 		return key
 	}
 
-	t := reflect.TypeOf(ctx)
-	if t.Kind() == reflect.Map {
-		if m, ok := ctx.(map[string]any); ok {
-			keys := make([]string, 0, len(m))
-			for k := range m {
-				if r, _ := utf8.DecodeRuneInString(k); unicode.IsUpper(r) {
-					keys = append(keys, k)
-				}
-			}
-			sort.Strings(keys)
-			return key + "\x00" + t.String() + "\x00" + strings.Join(keys, "\x01")
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		if r, _ := utf8.DecodeRuneInString(k); unicode.IsUpper(r) {
+			keys = append(keys, k)
 		}
 	}
 
-	return key + "\x00" + t.String()
+	sort.Strings(keys)
+	key.mapKeys = strings.Join(keys, "\x01")
+
+	return key
 }
 
 // The first call for a given key parses and stores it; subsequent calls
 // return the cached value. Concurrent first-renders of the same template
 // may both parse, but LoadOrStore ensures only one result is shared.
 func parsedTemplate(text *Text) (*template.Template, error) {
-	// Key on the raw, unpatched template text plus the trust level and context
-	// type so that cache hits can skip patchTemplate entirely: patching is only
-	// needed the first time a given (raw template, trust level, context type)
-	// combination is seen.
-	key := templateCacheKey(text.template, text.trusted, text.context)
+	// The key holds the raw template text, so that cache hits can skip
+	// patchTemplate entirely: patching is only needed the first time a given
+	// key is seen.
+	key := newTemplateKey(text)
 
 	if cached, ok := parsedTemplates.Load(key); ok {
 		return cached.(*template.Template), nil
@@ -106,20 +110,62 @@ func parsedTemplate(text *Text) (*template.Template, error) {
 	// Cache miss: patch the raw template into its executable form.
 	text.patchTemplate()
 
-	// Parse into a fresh template with the func map matching this render's trust
-	// level. missingkey=zero makes a missing map key a typed nil, which
-	// escapeActionValue renders as <no value> instead of failing on an invalid
-	// reflect.Value. The visible output matches the default option.
-	tmpl, err := template.New("cache").Funcs(funcMap(text.trusted)).Option("missingkey=zero").Parse(text.template)
+	tmpl, err := parseTemplate(text)
+	if err != nil {
+		return nil, err
+	}
+
+	// Store; if another goroutine already stored an equivalent template, use theirs.
+	actual, _ := parsedTemplates.LoadOrStore(key, tmpl)
+	return actual.(*template.Template), nil
+}
+
+var (
+	trustedBase    = sync.OnceValue(func() *template.Template { return newBaseTemplate(true) })
+	restrictedBase = sync.OnceValue(func() *template.Template { return newBaseTemplate(false) })
+)
+
+// missingkey=zero makes a missing map key a typed nil, which escapeActionValue
+// renders as <no value> instead of failing on an invalid reflect.Value. The
+// visible output matches the default option.
+func newBaseTemplate(trusted bool) *template.Template {
+	return template.New("cache").Funcs(funcMap(trusted)).Option("missingkey=zero")
+}
+
+// parseTemplate shares one base per trust level, because registering the func
+// map costs far more than parsing a template. Templates created from the same
+// base also share their named templates, so a text that declares or invokes one
+// needs a base of its own.
+func parseTemplate(text *Text) (*template.Template, error) {
+	if mayUseNamedTemplates(text.template) {
+		tmpl, err := newBaseTemplate(text.trusted).Parse(text.template)
+		if err != nil {
+			return nil, err
+		}
+
+		escapePrintActions(tmpl.Templates()...)
+
+		return tmpl, nil
+	}
+
+	base := restrictedBase
+	if text.trusted {
+		base = trustedBase
+	}
+
+	tmpl, err := base().New("cache").Parse(text.template)
 	if err != nil {
 		return nil, err
 	}
 
 	escapePrintActions(tmpl)
 
-	// Store; if another goroutine already stored an equivalent template, use theirs.
-	actual, _ := parsedTemplates.LoadOrStore(key, tmpl)
-	return actual.(*template.Template), nil
+	return tmpl, nil
+}
+
+// A match outside an action only costs the text its own base.
+func mayUseNamedTemplates(text string) bool {
+	return strings.Contains(text, "define") || strings.Contains(text, "block") || strings.Contains(text, "template")
 }
 
 // escapePrintActions appends escapeActionValue to every print action's
@@ -128,8 +174,8 @@ func parsedTemplate(text *Text) (*template.Template, error) {
 // boundary between user-authored markup and attacker-influenceable data
 // (branch names, manifest fields, folder names): without it both land in the
 // writer as indistinguishable text and data can forge anchors.
-func escapePrintActions(tmpl *template.Template) {
-	for _, t := range tmpl.Templates() {
+func escapePrintActions(templates ...*template.Template) {
+	for _, t := range templates {
 		if t.Tree == nil {
 			continue
 		}

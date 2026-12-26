@@ -16,6 +16,7 @@ func init() {
 	gob.Register(&Entry[any]{})
 	gob.Register(Template{})
 	gob.Register(SimpleTemplate{})
+	gob.Register(&Snapshot{})
 	gob.Register((*Duration)(nil))
 	gob.Register(map[string]bool{})
 	gob.Register(map[string]uint8{})
@@ -29,7 +30,6 @@ const (
 const (
 	TEMPLATECACHE    = "template_cache"
 	TOGGLECACHE      = "toggle_cache"
-	PROMPTCOUNTCACHE = "prompt_count_cache"
 	PROMPTTIMECACHE  = "prompt_time_cache"
 	ENGINECACHE      = "engine_cache"
 	FONTLISTCACHE    = "font_list_cache"

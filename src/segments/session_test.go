@@ -1,7 +1,6 @@
 package segments
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/jandedobbeleer/oh-my-posh/src/cache"
@@ -15,15 +14,15 @@ import (
 
 func TestSessionSegmentTemplate(t *testing.T) {
 	cases := []struct {
-		Case           string
-		ExpectedString string
-		UserName       string
-		ComputerName   string
-		Template       string
-		WhoAmI         string
-		Platform       string
-		SSHSession     bool
-		Root           bool
+		Case            string
+		ExpectedString  string
+		UserName        string
+		ComputerName    string
+		Template        string
+		Platform        string
+		ParentProcesses []string
+		SSHSession      bool
+		Root            bool
 	}{
 		{
 			Case:           "user and computer",
@@ -72,27 +71,61 @@ func TestSessionSegmentTemplate(t *testing.T) {
 			Root:           true,
 		},
 		{
-			Case:           "user with ssh using who am i",
-			ExpectedString: "john on remote",
-			UserName:       "john",
-			SSHSession:     false,
-			WhoAmI:         "sascha   pts/1        2023-11-08 22:56 (89.246.1.1)",
-			ComputerName:   "remote",
-			Template:       "{{.UserName}}{{if .SSHSession}} on {{.HostName}}{{end}}",
+			Case:            "user with ssh after su",
+			ExpectedString:  "john on remote",
+			UserName:        "john",
+			ParentProcesses: []string{"bash", "su", "bash", "sshd", "sshd", "sshd", "systemd"},
+			ComputerName:    "remote",
+			Template:        "{{.UserName}}{{if .SSHSession}} on {{.HostName}}{{end}}",
 		},
 		{
-			Case:           "user with ssh using who am i (windows)",
-			ExpectedString: "john",
-			UserName:       "john",
-			SSHSession:     false,
-			WhoAmI:         "sascha   pts/1        2023-11-08 22:56 (89.246.1.1)",
-			Platform:       runtime.WINDOWS,
-			ComputerName:   "remote",
-			Template:       "{{.UserName}}{{if .SSHSession}} on {{.HostName}}{{end}}",
+			Case:            "root with ssh after sudo",
+			ExpectedString:  "root on remote",
+			UserName:        "root",
+			ParentProcesses: []string{"zsh", "sudo", "sudo", "zsh", "sshd-session", "sshd-session", "systemd"},
+			ComputerName:    "remote",
+			Template:        "{{.UserName}}{{if .SSHSession}} on {{.HostName}}{{end}}",
+		},
+		{
+			Case:            "user with dropbear after su",
+			ExpectedString:  "john on remote",
+			UserName:        "john",
+			ParentProcesses: []string{"ash", "su", "ash", "dropbear", "dropbear", "init"},
+			ComputerName:    "remote",
+			Template:        "{{.UserName}}{{if .SSHSession}} on {{.HostName}}{{end}}",
+		},
+		{
+			Case:            "user with mosh after su",
+			ExpectedString:  "john on remote",
+			UserName:        "john",
+			ParentProcesses: []string{"bash", "su", "bash", "mosh-server", "systemd"},
+			ComputerName:    "remote",
+			Template:        "{{.UserName}}{{if .SSHSession}} on {{.HostName}}{{end}}",
+		},
+		{
+			Case:            "user without ssh variables on windows",
+			ExpectedString:  "john",
+			UserName:        "john",
+			ParentProcesses: []string{"pwsh", "sshd"},
+			Platform:        runtime.WINDOWS,
+			ComputerName:    "remote",
+			Template:        "{{.UserName}}{{if .SSHSession}} on {{.HostName}}{{end}}",
+		},
+		{
+			Case:            "user in a local terminal after su",
+			ExpectedString:  "john",
+			UserName:        "john",
+			ParentProcesses: []string{"bash", "su", "zsh", "tmux: server", "systemd", "systemd"},
+			ComputerName:    "remote",
+			Template:        "{{.UserName}}{{if .SSHSession}} on {{.HostName}}{{end}}",
 		},
 	}
 
+	t.Cleanup(func() { cache.Session.Delete(sshSessionCacheKey) })
+
 	for _, tc := range cases {
+		cache.Session.Delete(sshSessionCacheKey)
+
 		env := new(mock.Environment)
 		env.On("User").Return(tc.UserName)
 		env.On("GOOS").Return("burp")
@@ -107,13 +140,7 @@ func TestSessionSegmentTemplate(t *testing.T) {
 		env.On("Getenv", "SSH_CLIENT").Return(SSHSession)
 
 		env.On("Platform").Return(tc.Platform)
-
-		var whoAmIErr error
-		if tc.WhoAmI == "" {
-			whoAmIErr = fmt.Errorf("who am i error")
-		}
-
-		env.On("RunCommand", "who", []string{"am", "i"}).Return(tc.WhoAmI, whoAmIErr)
+		env.On("ParentProcesses").Return(tc.ParentProcesses)
 
 		session := &Session{}
 		session.Init(options.Map{}, env)
@@ -126,5 +153,40 @@ func TestSessionSegmentTemplate(t *testing.T) {
 
 		_ = session.Enabled()
 		assert.Equal(t, tc.ExpectedString, renderTemplate(env, tc.Template, session), tc.Case)
+	}
+}
+
+func TestSessionLooksUpParentProcessesOncePerSession(t *testing.T) {
+	cases := []struct {
+		Case            string
+		ParentProcesses []string
+		Expected        bool
+	}{
+		{Case: "remote login", ParentProcesses: []string{"bash", "su", "bash", "sshd"}, Expected: true},
+		{Case: "local login", ParentProcesses: []string{"bash", "login"}},
+		{Case: "unreadable processes"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.Case, func(t *testing.T) {
+			cache.Session.Delete(sshSessionCacheKey)
+			t.Cleanup(func() { cache.Session.Delete(sshSessionCacheKey) })
+
+			env := new(mock.Environment)
+			env.On("Getenv", "SSH_CONNECTION").Return("")
+			env.On("Getenv", "SSH_CLIENT").Return("")
+			env.On("Platform").Return(runtime.UNKNOWN)
+			env.On("ParentProcesses").Return(tc.ParentProcesses)
+
+			for range 3 {
+				session := &Session{}
+				session.Init(options.Map{}, env)
+
+				assert.True(t, session.Enabled())
+				assert.Equal(t, tc.Expected, session.SSHSession)
+			}
+
+			env.AssertNumberOfCalls(t, "ParentProcesses", 1)
+		})
 	}
 }

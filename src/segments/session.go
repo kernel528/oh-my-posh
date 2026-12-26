@@ -1,9 +1,16 @@
 package segments
 
 import (
-	"github.com/jandedobbeleer/oh-my-posh/src/regex"
+	"slices"
+
+	"github.com/jandedobbeleer/oh-my-posh/src/cache"
 	"github.com/jandedobbeleer/oh-my-posh/src/runtime"
 )
+
+const sshSessionCacheKey = "ssh_session"
+
+// Mosh logs in through SSH, so its shells have the SSH variables too.
+var sshServers = []string{"sshd", "sshd-session", "dropbear", "mosh-server"}
 
 type Session struct {
 	Base
@@ -37,10 +44,17 @@ func (s *Session) activeSSHSession() bool {
 		return false
 	}
 
-	whoAmI, err := s.env.RunCommand("who", "am", "i")
-	if err != nil {
-		return false
+	// a shell never changes how it was logged into
+	if sshSession, found := cache.Session.Get[bool](sshSessionCacheKey); found {
+		return sshSession
 	}
 
-	return regex.MatchString(`\(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\)`, whoAmI)
+	// switching to another user drops the variables, not the parent processes
+	sshSession := slices.ContainsFunc(s.env.ParentProcesses(), func(name string) bool {
+		return slices.Contains(sshServers, name)
+	})
+
+	cache.Session.Set(sshSessionCacheKey, sshSession, cache.INFINITE)
+
+	return sshSession
 }

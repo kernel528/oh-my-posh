@@ -725,6 +725,7 @@ func TestBareRepoUpstreamIsTrackingBranchNotRemoteList(t *testing.T) {
 		env.On("HasParentFilePath", ".git", true).Return(&runtime.FileInfo{IsDir: true, Path: path}, nil)
 		env.On("FileContent", "git/HEAD").Return(tc.Head)
 		env.On("FileContent", "git/config").Return(configData)
+		env.On("StatFile", filepath.Join("git", "config")).Return(runtime.FileStat{}, errors.New("no such file"))
 
 		forEachRefArgs := []string{
 			"-C", path, "--no-optional-locks", "-c", "core.quotepath=false", "-c", "color.status=false",
@@ -1200,24 +1201,43 @@ func TestSetGitStatus(t *testing.T) {
 
 func TestGetStashContextZeroEntries(t *testing.T) {
 	cases := []struct {
+		Case         string
 		StashContent string
+		GitDir       string
+		HEAD         string
+		RevList      string
 		Expected     int
 	}{
-		{Expected: 0, StashContent: ""},
-		{Expected: 2, StashContent: "1\n2\n"},
-		{Expected: 4, StashContent: "1\n2\n3\n4\n\n"},
+		{Case: "unknown git directory", Expected: 0, StashContent: ""},
+		{Case: "two entries", Expected: 2, StashContent: "1\n2\n"},
+		{Case: "four entries", Expected: 4, StashContent: "1\n2\n3\n4\n\n"},
+		// the mock panics when git runs without a RevList
+		{Case: "no stash, git is not needed", Expected: 0, GitDir: "/repo/.git", HEAD: "ref: refs/heads/main\n"},
+		{Case: "reftable, only git can tell", Expected: 3, GitDir: "/repo/.git", HEAD: "ref: refs/heads/.invalid\n", RevList: "3\n"},
+		{Case: "reftable without a stash", Expected: 0, GitDir: "/repo/.git", HEAD: "ref: refs/heads/.invalid\n", RevList: "0\n"},
 	}
 	for _, tc := range cases {
-		env := new(mock.Environment)
-		env.On("FileContent", "/logs/refs/stash").Return(tc.StashContent)
+		t.Run(tc.Case, func(t *testing.T) {
+			env := new(mock.Environment)
+			env.On("FileContent", tc.GitDir+"/logs/refs/stash").Return(tc.StashContent)
+			env.On("FileContent", tc.GitDir+"/HEAD").Return(tc.HEAD)
 
-		g := &Git{
-			mainSCMDir: "",
-		}
-		g.Init(options.Map{}, env)
+			g := &Git{}
+			g.scmDir = tc.GitDir
+			g.mainSCMDir = tc.GitDir
+			g.Init(options.Map{}, env)
 
-		got := g.StashCount()
-		assert.Equal(t, tc.Expected, got)
+			if tc.GitDir != "" {
+				g.command = GITCOMMAND
+			}
+
+			if tc.RevList != "" {
+				env.MockGitCommand("", tc.RevList, "rev-list", "--walk-reflogs", "--ignore-missing", "--count", "refs/stash")
+			}
+
+			got := g.StashCount()
+			assert.Equal(t, tc.Expected, got)
+		})
 	}
 }
 
@@ -1303,6 +1323,83 @@ func TestGitUpstream(t *testing.T) {
 
 		upstreamIcon := g.getUpstreamIcon(remoteNameOrOrigin(g.Upstream))
 		assert.Equal(t, tc.Expected, upstreamIcon.String(), tc.Case)
+	}
+}
+
+func TestGetRemoteURLAsksGitOncePerConfig(t *testing.T) {
+	type config struct {
+		Error    error
+		Remote   string
+		Worktree string
+		Common   runtime.FileStat
+		Global   runtime.FileStat
+		XDG      runtime.FileStat
+	}
+
+	home := filepath.Join("home", "user")
+	before := config{Remote: origin, Worktree: "one", Common: runtime.FileStat{ModTime: 1, Size: 10}}
+
+	cases := []struct {
+		Case  string
+		After config
+		Asked bool
+	}{
+		{Case: "nothing changed", After: before},
+		{
+			Case:  "remote changed",
+			After: config{Remote: origin, Worktree: "one", Common: runtime.FileStat{ModTime: 2, Size: 10}},
+			Asked: true,
+		},
+		{
+			Case:  "global config created",
+			After: config{Remote: origin, Worktree: "one", Common: before.Common, Global: runtime.FileStat{ModTime: 1, Size: 10}},
+			Asked: true,
+		},
+		{
+			Case:  "XDG config created",
+			After: config{Remote: origin, Worktree: "one", Common: before.Common, XDG: runtime.FileStat{ModTime: 1, Size: 10}},
+			Asked: true,
+		},
+		{Case: "other remote", After: config{Remote: "upstream", Worktree: "one", Common: before.Common}, Asked: true},
+		{Case: "other worktree", After: config{Remote: origin, Worktree: "two", Common: before.Common}, Asked: true},
+		{Case: "unreadable config", After: config{Remote: origin, Worktree: "one", Error: errors.New("no permission")}, Asked: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.Case, func(t *testing.T) {
+			cache.Session.DeleteAll()
+			t.Cleanup(cache.Session.DeleteAll)
+
+			remoteURL := func(c config, answer string) string {
+				commonDir := filepath.Join("repo", ".git")
+				worktreeDir := filepath.Join(commonDir, "worktrees", c.Worktree)
+
+				env := new(mock.Environment)
+				env.On("Home").Return(home)
+				env.On("Getenv", "XDG_CONFIG_HOME").Return("")
+				env.On("StatFile", filepath.Join(commonDir, "config")).Return(c.Common, c.Error)
+				env.On("StatFile", filepath.Join(worktreeDir, "config.worktree")).Return(runtime.FileStat{}, errors.New("no such file"))
+				env.On("StatFile", filepath.Join(home, ".gitconfig")).Return(c.Global, nil)
+				env.On("StatFile", filepath.Join(home, ".config", "git", "config")).Return(c.XDG, nil)
+				env.MockGitCommand("", answer, "remote", "get-url", c.Remote)
+
+				g := &Git{command: GITCOMMAND}
+				g.scmDir = commonDir
+				g.mainSCMDir = worktreeDir
+				g.Init(options.Map{}, env)
+
+				return g.getRemoteURL(c.Remote)
+			}
+
+			require.Equal(t, "https://example.com/before", remoteURL(before, "https://example.com/before"))
+
+			expected := "https://example.com/before"
+			if tc.Asked {
+				expected = "https://example.com/after"
+			}
+
+			assert.Equal(t, expected, remoteURL(tc.After, "https://example.com/after"))
+		})
 	}
 }
 

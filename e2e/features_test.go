@@ -49,10 +49,8 @@ var featureScenarios = []scenario{
 		name:     "job-count",
 		overlays: []harness.Overlay{harness.JobCount},
 		skips: map[string]string{
-			"bash": "this scenario uses fish job control syntax",
-			"zsh":  "this scenario uses fish job control syntax",
-			"pwsh": "this scenario uses fish job control syntax",
-			"nu":   "this scenario uses fish job control syntax",
+			"pwsh": "this scenario uses Unix job control syntax",
+			"nu":   "this scenario uses Unix job control syntax",
 		},
 		run: func(t *testing.T, sh harness.ShellDef, s *harness.Session) {
 			require.Contains(t, s.Screen(), "E2E:0>")
@@ -60,8 +58,37 @@ var featureScenarios = []scenario{
 			s.SendLine("sleep 30 &")
 			s.WaitFor(regexp.MustCompile(`E2E:1>`))
 
-			s.SendLine("set job_pids (jobs --pid); kill $job_pids; wait $job_pids; echo jobs-cleared")
+			clearJobs := "kill %1; wait; echo jobs-cleared"
+			if sh.Name == "fish" {
+				clearJobs = "set job_pids (jobs --pid); kill $job_pids; wait $job_pids; echo jobs-cleared"
+			}
+
+			s.SendLine(clearJobs)
 			s.WaitFor(regexp.MustCompile(`(?s)jobs-cleared.*E2E:0>`))
+		},
+	},
+	{
+		name:     "execution-time",
+		overlays: []harness.Overlay{harness.ExecutionTime},
+		run: func(t *testing.T, sh harness.ShellDef, s *harness.Session) {
+			sleep, ok := map[string]string{
+				"pwsh": "Start-Sleep -Milliseconds 1200",
+				"nu":   "sleep 1200ms",
+			}[sh.Name]
+			if !ok {
+				sleep = "sleep 1.2"
+			}
+
+			started := time.Now()
+			s.SendLine(sleep)
+			screen := s.WaitFor(regexp.MustCompile(`TOOK:\d{4,}ms`))
+			limit := time.Since(started).Milliseconds()
+
+			var took int64
+			_, err := fmt.Sscanf(screen[strings.LastIndex(screen, "TOOK:"):], "TOOK:%dms", &took)
+			require.NoError(t, err, "%s: missing execution time:\n%s", sh.Name, screen)
+			assert.GreaterOrEqual(t, took, int64(1200))
+			assert.LessOrEqual(t, took, limit)
 		},
 	},
 	{
@@ -233,10 +260,6 @@ var featureScenarios = []scenario{
 		},
 	},
 	{
-		// rprompt boots with the rprompt overlay and asserts the fixed "RMARK"
-		// marker renders on the same screen row as the primary "E2E:0>" prompt,
-		// right-aligned near the pty's 120th column.
-		//
 		// bash only renders a right prompt inside a ble.sh session (gated on the
 		// BLE_SESSION_ID environment variable, see src/shell/bash.go), which this
 		// harness's plain `bash --noprofile --rcfile ... -i` session does not
@@ -246,29 +269,17 @@ var featureScenarios = []scenario{
 		skips: map[string]string{
 			"bash": "bash only renders a right prompt inside a ble.sh session; not supported by this harness",
 		},
-		run: func(t *testing.T, sh harness.ShellDef, s *harness.Session) {
-			var promptLine string
-			for _, line := range s.ScreenLines() {
-				if strings.Contains(line, "E2E:0>") {
-					promptLine = line
-					break
-				}
-			}
-
-			require.NotEmpty(t, promptLine,
-				"%s: could not find the primary prompt row on screen:\n%s", sh.Name, s.Screen())
-
-			require.Contains(t, promptLine, "RMARK",
-				"%s: RMARK not found on the same row as the primary prompt: %q", sh.Name, promptLine)
-
-			trimmed := strings.TrimRight(promptLine, " ")
-			assert.True(t, strings.HasSuffix(trimmed, "RMARK"),
-				"%s: RMARK is not right-aligned, trimmed row does not end with it: %q", sh.Name, promptLine)
-
-			endCol := strings.LastIndex(promptLine, "RMARK") + len("RMARK")
-			assert.InDelta(t, featurePtyCols, endCol, 2,
-				"%s: RMARK does not end near column %d (ended at %d): %q", sh.Name, featurePtyCols, endCol, promptLine)
+		run: assertRightPrompt,
+	},
+	{
+		// zsh prints the right prompt with a command of its own when streaming, where it
+		// normally comes with the primary prompt.
+		name:     "rprompt-streaming",
+		overlays: []harness.Overlay{harness.RPrompt, harness.Streaming},
+		skips: map[string]string{
+			"bash": "bash only renders a right prompt inside a ble.sh session; not supported by this harness",
 		},
+		run: assertRightPrompt,
 	},
 	{
 		name:     "vi-mode-tooltip",
@@ -434,6 +445,32 @@ var featureScenarios = []scenario{
 				"%s: missing FTCS command-finished mark (133;D):\n%s", sh.Name, raw)
 		},
 	},
+}
+
+// assertRightPrompt asserts the fixed "RMARK" marker renders on the same screen row as the
+// primary "E2E:0>" prompt, right-aligned near the pty's 120th column.
+func assertRightPrompt(t *testing.T, sh harness.ShellDef, s *harness.Session) {
+	var promptLine string
+	for _, line := range s.ScreenLines() {
+		if strings.Contains(line, "E2E:0>") {
+			promptLine = line
+			break
+		}
+	}
+
+	require.NotEmpty(t, promptLine,
+		"%s: could not find the primary prompt row on screen:\n%s", sh.Name, s.Screen())
+
+	require.Contains(t, promptLine, "RMARK",
+		"%s: RMARK not found on the same row as the primary prompt: %q", sh.Name, promptLine)
+
+	trimmed := strings.TrimRight(promptLine, " ")
+	assert.True(t, strings.HasSuffix(trimmed, "RMARK"),
+		"%s: RMARK is not right-aligned, trimmed row does not end with it: %q", sh.Name, promptLine)
+
+	endCol := strings.LastIndex(promptLine, "RMARK") + len("RMARK")
+	assert.InDelta(t, featurePtyCols, endCol, 2,
+		"%s: RMARK does not end near column %d (ended at %d): %q", sh.Name, featurePtyCols, endCol, promptLine)
 }
 
 // TestFeatures runs every featureScenarios case against every harness.Shells entry, as

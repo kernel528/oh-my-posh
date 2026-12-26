@@ -70,13 +70,7 @@ Search for the symbols, function names, struct definitions, and call sites menti
 issue, instead of reading whole directories to find them. Trace the data flow and pin down the
 exact files and line numbers before opening anything for detailed reading.
 
-Before investigating an area with known history (shell integration, terminal or pty behavior, WSL
-test harnesses, caching, segments, streaming, the serve daemon), read the matching topic file from
-the `project-knowledge` skill. It records verified gotchas so you do not repeat a known dead end.
-
-### Step 4: Investigate like the code-changes triage path
-
-Follow step 1 of the `code-changes` skill for the deep investigation:
+### Step 4: Investigate
 
 1. Reproduce the reported behavior. When reproduction needs an environment you lack (OS, shell,
    font, hardware), say so and reason from the code instead, flagged as such.
@@ -106,11 +100,8 @@ prepare it like a change that will actually be reviewed, even though you will ne
    snippet, or list the finding under open questions with your reason when you disagree. Skip the
    invocation for a trivial fix (a one-line change, a constant, a typo) and say so in the report.
 
-Any Go snippet must conform to the golang skill: no `else`, early returns instead, lowercase error strings,
-the `Environment` abstraction for every OS or shell call, and `src/cache/` reused rather than a
-new cache package. Every language follows the AGENTS.md comment rule: comment only the WHY, never
-restate what the code already shows. State in the proposal which skill or checklist rule shaped
-each notable decision, so the maintainer sees the reasoning, not just the result.
+State in the proposal which skill or checklist rule shaped each notable decision, so the
+maintainer sees the reasoning, not just the result.
 
 ## Report format
 

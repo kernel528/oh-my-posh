@@ -49,6 +49,20 @@ func JobCount(cfg map[string]any) {
 	segment["template"] = "E2E:{{ .Jobs }}>"
 }
 
+// ExecutionTime appends the duration of the last command as "TOOK:<milliseconds>ms".
+func ExecutionTime(cfg map[string]any) {
+	blocks, _ := cfg["blocks"].([]any)
+	block, _ := blocks[0].(map[string]any)
+	segments, _ := block["segments"].([]any)
+
+	block["segments"] = append(segments, map[string]any{
+		"type":     "executiontime",
+		"style":    "plain",
+		"template": "TOOK:{{ .Ms }}ms",
+		"options":  map[string]any{"always_enabled": true},
+	})
+}
+
 // Transient enables the transient prompt feature. It replaces the primary prompt with
 // "TR> " once a command has been accepted.
 func Transient(cfg map[string]any) {
@@ -145,6 +159,10 @@ func Full(cfg map[string]any) {
 	Transient(cfg)
 	RPrompt(cfg)
 	Tooltips(cfg)
+}
+
+func Streaming(cfg map[string]any) {
+	cfg["streaming"] = 100
 }
 
 // Colored appends a second text segment to the primary prompt block, rendering the

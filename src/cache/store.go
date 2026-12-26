@@ -1,9 +1,11 @@
 package cache
 
 import (
+	"bytes"
 	"encoding/gob"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -78,6 +80,11 @@ func (s Store) init(filePath string, persist bool) {
 	store.locked = false
 	store.mtime = time.Time{}
 
+	// Read before opening the file: a write landing in between must look newer than what we load.
+	if info, err := os.Stat(store.filePath); err == nil {
+		store.mtime = info.ModTime()
+	}
+
 	reader, err := openFile(store.filePath)
 	if err != nil {
 		if errors.Is(err, ErrLocked) {
@@ -97,14 +104,8 @@ func (s Store) init(filePath string, persist bool) {
 
 	defer reader.Close()
 
-	if info, err := os.Stat(store.filePath); err == nil {
-		store.mtime = info.ModTime()
-	}
-
-	var list maps.Simple[*Entry[any]]
-
-	dec := gob.NewDecoder(reader)
-	if err := dec.Decode(&list); err != nil {
+	list, err := decodeEntries(reader)
+	if err != nil {
 		log.Error(err)
 		// If gob decoding fails, the cache file might be from the old format
 		// Set dirty to true so we recreate it in gob format
@@ -121,6 +122,33 @@ func (s Store) init(filePath string, persist bool) {
 		log.Debugf("(%s) loading %s", string(s), key)
 		store.cache.Set(key, entry)
 	}
+}
+
+func decodeEntries(reader io.Reader) (maps.Simple[*Entry[any]], error) {
+	data, err := io.ReadAll(reader)
+	if err != nil {
+		return nil, err
+	}
+
+	var list maps.Simple[*Entry[any]]
+	err = gob.NewDecoder(bytes.NewReader(data)).Decode(&list)
+	if err == nil {
+		return list, nil
+	}
+
+	// Windows creates a missing file on open, so a new session reads an empty one.
+	if errors.Is(err, io.EOF) {
+		return nil, err
+	}
+
+	// A session that started before Snapshot existed has the template data and its
+	// segments directly in the store. Losing it would also lose the session's config.
+	RegisterTypes()
+
+	list = nil
+	err = gob.NewDecoder(bytes.NewReader(data)).Decode(&list)
+
+	return list, err
 }
 
 // Updates the modification time if older than 1 hour, preventing stale
@@ -168,10 +196,8 @@ func (s Store) Refresh() {
 
 	defer reader.Close()
 
-	var list maps.Simple[*Entry[any]]
-
-	dec := gob.NewDecoder(reader)
-	if err := dec.Decode(&list); err != nil {
+	list, err := decodeEntries(reader)
+	if err != nil {
 		log.Error(err)
 		return
 	}
@@ -200,8 +226,10 @@ func (s Store) close() {
 	// Pick up any write from another process one last time before a dirty
 	// store overwrites the file, so a change made after the last Refresh
 	// (e.g. right before the shell exits) isn't clobbered by this store's
-	// own, possibly stale, in-memory copy.
+	// own, possibly stale, in-memory copy. The lock keeps another process from
+	// writing between the refresh and our own write, which would lose its data.
 	if store != nil && !store.locked && store.persist && store.dirty {
+		defer lockFile(store.filePath)()
 		s.Refresh()
 	}
 
