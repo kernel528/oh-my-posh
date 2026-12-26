@@ -7,20 +7,21 @@ import (
 	"strings"
 
 	"github.com/jandedobbeleer/oh-my-posh/src/log"
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
 	"github.com/jandedobbeleer/oh-my-posh/src/runtime"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
 	"github.com/jandedobbeleer/oh-my-posh/src/template"
 	"github.com/jandedobbeleer/oh-my-posh/src/text"
 )
 
 const (
-	// Fallback to native command
-	NativeFallback properties.Property = "native_fallback"
-	// Override the built-in status formats
-	StatusFormats properties.Property = "status_formats"
+	NativeFallback options.Option = "native_fallback"
+	StatusFormats  options.Option = "status_formats"
+
+	// workingField is the template field name shared by every SCM status
+	// unit table below (see FieldRefs).
+	workingField = "Working"
 )
 
-// ScmStatus represents part of the status of a repository
 type ScmStatus struct {
 	Formats    map[string]string
 	Unmerged   int
@@ -48,7 +49,10 @@ func (s *ScmStatus) Changed() bool {
 		s.Ignored > 0
 }
 
-func (s *ScmStatus) String() string {
+// String composes the status from config formats (status_formats) and counts,
+// so the result is trusted markup: the `>` moved-prefix and any anchors in a
+// configured format must survive rendering.
+func (s *ScmStatus) String() template.Markup {
 	status := text.NewBuilder()
 
 	if s.Formats == nil {
@@ -80,7 +84,7 @@ func (s *ScmStatus) String() string {
 	stringIfValue(s.Clean, "Clean", "=")
 	stringIfValue(s.Ignored, "Ignored", "Ø")
 
-	return strings.TrimSpace(status.String())
+	return template.RawMarkup(strings.TrimSpace(status.String()))
 }
 
 type Scm struct {
@@ -88,6 +92,7 @@ type Scm struct {
 
 	Dir             string
 	RepoName        string
+	Upstream        string
 	mainSCMDir      string
 	scmDir          string
 	repoRootDir     string
@@ -98,8 +103,7 @@ type Scm struct {
 }
 
 const (
-	// BranchTemplate allows to specify a template for the branch name
-	BranchTemplate properties.Property = "branch_template"
+	BranchTemplate options.Option = "branch_template"
 )
 
 func (s *Scm) RelativeDir() string {
@@ -123,8 +127,12 @@ func (s *Scm) RelativeDir() string {
 	return rel
 }
 
-func (s *Scm) formatBranch(branch string) string {
-	mappedBranches := s.props.GetKeyValueMap(MappedBranches, make(map[string]string))
+// formatBranch returns the branch name as markup: the branch itself is
+// untrusted VCS data (a repository controls it), so its chevrons are escaped,
+// while mapped_branches values and the branch_template render are user
+// configuration and keep their anchors.
+func (s *Scm) formatBranch(branch string) template.Markup {
+	mappedBranches := s.options.KeyValueMap(MappedBranches, make(map[string]string))
 
 	// sort the keys alphabetically
 	keys := make([]string, 0, len(mappedBranches))
@@ -135,9 +143,13 @@ func (s *Scm) formatBranch(branch string) string {
 
 	const wildcard = "*"
 
+	display := template.EscapeMarkup(branch)
+
 	for _, key := range keys {
-		if key == wildcard {
-			branch = mappedBranches[key]
+		mappedBranch := mappedBranches[key]
+
+		if key == wildcard || branch == key {
+			display = template.RawMarkup(mappedBranch)
 			break
 		}
 
@@ -145,29 +157,28 @@ func (s *Scm) formatBranch(branch string) string {
 		subfolderKey := strings.TrimSuffix(key, wildcard)
 
 		if matchSubFolders && strings.HasPrefix(branch, subfolderKey) {
-			branch = strings.Replace(branch, subfolderKey, mappedBranches[key], 1)
+			remainder := strings.TrimPrefix(branch, subfolderKey)
+			display = template.JoinMarkup(template.RawMarkup(mappedBranch), template.EscapeMarkup(remainder))
 			break
 		}
-
-		if matchSubFolders || branch != key {
-			continue
-		}
-
-		branch = strings.Replace(branch, key, mappedBranches[key], 1)
-		break
 	}
 
-	branchTemplate := s.props.GetString(BranchTemplate, "")
+	branchTemplate := s.options.String(BranchTemplate, "")
 	if branchTemplate == "" {
-		return branch
+		return display
 	}
 
-	txt, err := template.Render(branchTemplate, struct{ Branch string }{Branch: branch})
+	context := struct {
+		Branch   template.Markup
+		Upstream string
+	}{Branch: display, Upstream: s.Upstream}
+
+	txt, err := template.RenderTrusted(branchTemplate, context)
 	if err != nil {
-		return branch
+		return display
 	}
 
-	return txt
+	return template.RawMarkup(txt)
 }
 
 func (s *Scm) fileContent(folder, file string) string {
@@ -211,7 +222,7 @@ func (s *Scm) hasCommand(command string) bool {
 	s.CommandMissing = true
 
 	// only use the native fallback when set by the user
-	if s.IsWslSharedPath && s.props.GetBool(NativeFallback, false) {
+	if s.IsWslSharedPath && s.options.Bool(NativeFallback, false) {
 		command = strings.TrimSuffix(command, ".exe")
 		if s.env.HasCommand(command) {
 			s.command = command

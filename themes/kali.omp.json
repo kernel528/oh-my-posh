@@ -6,20 +6,14 @@
       "segments": [
         {
           "foreground": "lightBlue",
-          "foreground_templates": [
-            "{{ if .Root }}lightRed{{ end }}"
-          ],
-          "properties": {
-            "display_host": true
-          },
+          "foreground_templates": ["{{ if .Root }}lightRed{{ end }}"],
           "style": "plain",
           "template": "<{{ if .Root }}lightBlue{{ else }}green{{ end }}>\u250c\u2500\u2500(</>{{ .UserName }}{{ if .Root }}💀{{ else }}㉿{{ end }}{{ .HostName }}<{{ if .Root }}lightBlue{{ else }}green{{ end }}>)</>",
           "type": "session"
         },
         {
           "foreground": "yellow",
-          "properties": {
-            "fetch_version": false,
+          "options": {
             "fetch_virtual_env": true
           },
           "style": "plain",
@@ -27,9 +21,9 @@
           "type": "python"
         },
         {
-          "foreground": "lightWhite",
-          "properties": {
-            "folder_separator_icon": "<#c0c0c0>/</>",
+          "foreground": "default",
+          "options": {
+            "folder_separator_icon": "/",
             "style": "full"
           },
           "style": "plain",
@@ -37,7 +31,7 @@
           "type": "path"
         },
         {
-          "foreground": "white",
+          "foreground": "default",
           "style": "plain",
           "template": "<{{ if .Root }}lightBlue{{ else }}green{{ end }}>-[</>{{ .HEAD }}<{{ if .Root }}lightBlue{{ else }}green{{ end }}>]</>",
           "type": "git"
@@ -49,8 +43,8 @@
       "alignment": "right",
       "segments": [
         {
-          "foreground": "white",
-          "properties": {
+          "foreground": "default",
+          "options": {
             "always_enabled": true,
             "style": "round"
           },
@@ -60,10 +54,8 @@
         },
         {
           "foreground": "green",
-          "foreground_templates": [
-            "{{ if gt .Code 0 }}red{{ end }}"
-          ],
-          "properties": {
+          "foreground_templates": ["{{ if gt .Code 0 }}red{{ end }}"],
+          "options": {
             "always_enabled": true
           },
           "style": "plain",
@@ -87,5 +79,5 @@
       "type": "prompt"
     }
   ],
-  "version": 3
+  "version": 4
 }

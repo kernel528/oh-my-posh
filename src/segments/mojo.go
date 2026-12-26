@@ -3,7 +3,7 @@ package segments
 import (
 	"slices"
 
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
 )
 
 type Mojo struct {
@@ -16,23 +16,39 @@ func (m *Mojo) Template() string {
 }
 
 func (m *Mojo) Enabled() bool {
-	m.extensions = []string{"*.🔥", "*.mojo", "mojoproject.toml"}
-	m.commands = []*cmd{
-		{
-			executable: "mojo",
-			args:       []string{"--version"},
-			regex:      `(?:mojo (?P<version>((?P<major>[0-9]+).(?P<minor>[0-9]+).(?P<patch>[0-9]+))))`,
-		},
-	}
-	m.displayMode = m.props.GetString(DisplayMode, DisplayModeEnvironment)
-	m.Language.loadContext = m.loadContext
-	m.Language.inContext = m.inContext
+	m.loadSpec()
 
 	return m.Language.Enabled()
 }
 
+// Activation implements the activation gate; see Language.activation.
+func (m *Mojo) Activation() Activation {
+	m.loadSpec()
+
+	return m.activation()
+}
+
+func (m *Mojo) loadSpec() {
+	m.extensions = []string{"*.🔥", "*.mojo", "mojoproject.toml"}
+	m.tooling = map[string]*cmd{
+		mojoToolName: {
+			executable:       mojoToolName,
+			args:             []string{versionFlagArg},
+			regex:            `(?:mojo (?P<version>((?P<major>[0-9]+).(?P<minor>[0-9]+).(?P<patch>[0-9]+))))`,
+			versionCacheable: true,
+		},
+	}
+	m.defaultTooling = []string{mojoToolName}
+	m.displayMode = m.options.String(DisplayMode, DisplayModeEnvironment)
+	m.Language.loadContext = m.loadContext
+	m.Language.inContext = m.inContext
+	// the declared trigger for the pixi/magic virtual env context, keeping
+	// the activation gate and loadContext in sync
+	m.contextEnvVars = []string{"PIXI_ENVIRONMENT_NAME"}
+}
+
 func (m *Mojo) loadContext() {
-	if !m.props.GetBool(FetchVirtualEnv, true) {
+	if !m.options.Bool(FetchVirtualEnv, true) {
 		return
 	}
 
@@ -49,9 +65,9 @@ func (m *Mojo) inContext() bool {
 }
 
 func (m *Mojo) canUseVenvName(name string) bool {
-	defaultNames := []string{"default"}
+	defaultNames := []string{defaultStr}
 
-	if m.props.GetBool(properties.DisplayDefault, true) ||
+	if m.options.Bool(options.DisplayDefault, true) ||
 		!slices.Contains(defaultNames, name) {
 		return true
 	}

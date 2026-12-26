@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
 	"github.com/jandedobbeleer/oh-my-posh/src/runtime/mock"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
 	"github.com/jandedobbeleer/oh-my-posh/src/shell"
 
 	"github.com/stretchr/testify/assert"
@@ -19,25 +19,35 @@ func TestSpotifyLinux(t *testing.T) {
 		Status          string
 		Artist          string
 		Track           string
+		Album           string
+		TrackNumber     string
 		Expected        string
 		ExpectedEnabled bool
 	}{
 		{Case: "no data", ExpectedEnabled: false},
 		{Case: "error", ExpectedEnabled: false, Status: "Error.ServiceUnknown"},
-		{Case: "paused", ExpectedEnabled: true, Expected: "\uF8E3 Candlemass - Spellbreaker", Status: "paused", Artist: "Candlemass", Track: "Spellbreaker"},
-		{Case: "playing", ExpectedEnabled: true, Expected: "\uE602 Candlemass - Spellbreaker", Status: "playing", Artist: "Candlemass", Track: "Spellbreaker"},
+		{
+			Case: "paused", ExpectedEnabled: true, Expected: "\uf04c Candlemass - Spellbreaker",
+			Status: "paused", Artist: "Candlemass", Track: "Spellbreaker", Album: "Nightfall", TrackNumber: "3",
+		},
+		{
+			Case: "playing", ExpectedEnabled: true, Expected: "\uf04b Candlemass - Spellbreaker",
+			Status: "playing", Artist: "Candlemass", Track: "Spellbreaker", Album: "Nightfall", TrackNumber: "3",
+		},
+		{Case: "ad", ExpectedEnabled: true, Expected: "\ueebb Spotify - Try Premium for free", Status: "playing", Artist: "Spotify", Track: "Try Premium for free"},
 	}
 	for _, tc := range cases {
 		env := new(mock.Environment)
 		env.On("IsWsl").Return(false)
 
-		dbusCMD := "dbus-send --print-reply --dest=org.mpris.MediaPlayer2.spotify /org/mpris/MediaPlayer2 org.freedesktop.DBus.Properties.Get string:org.mpris.MediaPlayer2.Player"
-		env.On("RunShellCommand", shell.BASH, dbusCMD+" string:PlaybackStatus | awk -F '\"' '/string/ {print tolower($2)}'").Return(tc.Status)
-		env.On("RunShellCommand", shell.BASH, dbusCMD+" string:Metadata | awk -F '\"' 'BEGIN {RS=\"entry\"}; /'xesam:artist'/ {a=$4} END {print a}'").Return(tc.Artist)
-		env.On("RunShellCommand", shell.BASH, dbusCMD+" string:Metadata | awk -F '\"' 'BEGIN {RS=\"entry\"}; /'xesam:title'/ {t=$4} END {print t}'").Return(tc.Track)
+		env.On("RunShellCommand", shell.BASH, spotifyDBusCommand+spotifyPlaybackStatusCommand).Return(tc.Status)
+		env.On("RunShellCommand", shell.BASH, spotifyDBusCommand+spotifyArtistCommand).Return(tc.Artist)
+		env.On("RunShellCommand", shell.BASH, spotifyDBusCommand+spotifyTrackCommand).Return(tc.Track)
+		env.On("RunShellCommand", shell.BASH, spotifyDBusCommand+spotifyAlbumCommand).Return(tc.Album)
+		env.On("RunShellCommand", shell.BASH, spotifyDBusCommand+spotifyTrackNumberCommand).Return(tc.TrackNumber)
 
 		s := &Spotify{}
-		s.Init(properties.Map{}, env)
+		s.Init(options.Map{}, env)
 
 		got := s.Enabled()
 
@@ -50,25 +60,58 @@ func TestSpotifyLinux(t *testing.T) {
 
 func TestSpotifyWSL(t *testing.T) {
 	cases := []struct {
-		Case            string
 		Error           error
-		Title           string
+		Case            string
+		Output          string
 		Expected        string
 		ExpectedEnabled bool
 	}{
-		{Case: "nothing"},
-		{Case: "error", Error: errors.New("oops")},
-		{Case: "title", ExpectedEnabled: true, Expected: "\ue602 Xzibit - Crash (ft. Royce Da 5'9\" K.A.A.N.)", Title: `Xzibit - Crash (ft. Royce Da 5'9" K.A.A.N.)`},
+		{
+			Case:            "playing",
+			Output:          "playing|Spellbreaker|Candlemass|Nightfall|3",
+			Expected:        "\uf04b Candlemass - Spellbreaker",
+			ExpectedEnabled: true,
+		},
+		{
+			Case:            "paused",
+			Output:          "paused|Spellbreaker|Candlemass|Nightfall|3",
+			Expected:        "\uf04c Candlemass - Spellbreaker",
+			ExpectedEnabled: true,
+		},
+		{
+			Case:            "ad (empty album, track number 0)",
+			Output:          "playing|Try Premium for free|Spotify||0",
+			Expected:        "\ueebb Spotify - Try Premium for free",
+			ExpectedEnabled: true,
+		},
+		{
+			Case:            "stopped",
+			Output:          "stopped||||0",
+			ExpectedEnabled: false,
+		},
+		{
+			Case:            "closed (no Spotify session)",
+			Output:          "closed||||0",
+			ExpectedEnabled: false,
+		},
+		{
+			Case:            "powershell error",
+			Error:           errors.New("oops"),
+			ExpectedEnabled: false,
+		},
+		{
+			Case:            "malformed output",
+			Output:          "garbage",
+			ExpectedEnabled: false,
+		},
 	}
 	for _, tc := range cases {
 		env := new(mock.Environment)
 		env.On("IsWsl").Return(true)
-
-		psCommand := `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; (Get-Process Spotify -ErrorAction SilentlyContinue | Where-Object {$_.MainWindowTitle -ne ""} | Select-Object -First 1).MainWindowTitle` //nolint: lll
-		env.On("RunCommand", "powershell.exe", []string{"-NoProfile", "-NonInteractive", "-Command", psCommand}).Return(tc.Title, tc.Error)
+		env.On("RunCommand", "powershell.exe", []string{"-NoProfile", "-NonInteractive", "-Command", spotifySMTCScript}).Return(tc.Output, tc.Error)
 
 		s := &Spotify{}
-		s.Init(properties.Map{}, env)
+		s.Init(options.Map{}, env)
 
 		got := s.Enabled()
 

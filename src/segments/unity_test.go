@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
 	"github.com/jandedobbeleer/oh-my-posh/src/runtime"
 	"github.com/jandedobbeleer/oh-my-posh/src/runtime/mock"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -83,7 +83,7 @@ func TestUnitySegment(t *testing.T) {
 		}
 		env.On("HasParentFilePath", "ProjectSettings", false).Return(projectDir, err)
 
-		props := properties.Map{}
+		props := options.Map{}
 		unity := &Unity{}
 		unity.Init(props, env)
 		assert.Equal(t, tc.ExpectedToBeEnabled, unity.Enabled())
@@ -93,10 +93,8 @@ func TestUnitySegment(t *testing.T) {
 	}
 }
 
-// 2021.9.20f1 is used in the test cases below as a fake Unity version.
-// As such, it doesn't exist in the predefined map in unity.go. This
-// allows us to test the web request portion of the code, which is the
-// fallback for obtaining a C# version.
+// 2021.9.20f1 doesn't exist in the predefined map in unity.go, so this exercises
+// the web request fallback for obtaining the C# version.
 func TestUnitySegmentCSharpWebRequest(t *testing.T) {
 	cases := []struct {
 		HTTPResponse        HTTPResponse
@@ -173,7 +171,7 @@ func TestUnitySegmentCSharpWebRequest(t *testing.T) {
 		url := "https://docs.unity3d.com/2021.9/Documentation/Manual/CSharpCompiler.html"
 		env.On("HTTPRequest", url).Return([]byte(tc.HTTPResponse.body), tc.HTTPResponse.err)
 
-		props := properties.Map{}
+		props := options.Map{}
 		unity := &Unity{}
 		unity.Init(props, env)
 		assert.Equal(t, tc.ExpectedToBeEnabled, unity.Enabled())

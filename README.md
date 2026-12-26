@@ -18,32 +18,30 @@
 
 ![Number of GitHub Downloads badge](https://img.shields.io/github/downloads/jandedobbeleer/oh-my-posh/total?color=pink&label=GitHub%20Downloads)
 
-<!-- markdownlint-disable -->
-<div align="center" markdown="1">
-   <sup>Special thanks to:</sup>
-   <br>
-   <br>
-   <a href="https://www.warp.dev/oh-my-posh">
-      <img alt="Warp sponsorship" width="400" src="https://github.com/user-attachments/assets/c21102f7-bab9-4344-a731-0cf6b341cab2">
-   </a>
-
-### [Warp, the intelligent terminal for developers](https://www.warp.dev/oh-my-posh)
-[Available for MacOS, Linux, & Windows](https://www.warp.dev/oh-my-posh)<br>
-
-</div>
-<hr>
-<!-- markdownlint-enable -->
-
 This repo was made with love using GitKraken.
 
 [![GitKraken shield][kraken]][kraken-ref]
 <!-- markdownlint-disable first-header-h1 -->
 
+## Sponsors
+
+<!-- markdownlint-disable no-inline-html line-length -->
+<a href="https://coderabbit.link/posh">
+    <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="https://www.coderabbit.ai/press-kit/coderabbit-reverse-white.svg">
+          <source media="(prefers-color-scheme: light)" srcset="https://www.coderabbit.ai/press-kit/coderabbit-primary-black.svg">
+          <img alt="CodeRabbit" height="44" src="https://www.coderabbit.ai/press-kit/coderabbit-primary-black.svg" />
+    </picture>
+</a>
+<!-- markdownlint-enable no-inline-html line-length -->
+
+[Want to become a sponsor?][sponsor-link]
+
 ## Join the community
 
-![Mastodon badge](https://img.shields.io/mastodon/follow/110275292073181892?domain=https%3A%2F%2Fhachyderm.io&label=Mastodon&style=social)
+[![Mastodon badge](https://img.shields.io/mastodon/follow/110275292073181892?domain=hachyderm.io&style=social&label=Mastodon)](https://hachyderm.io/@jandedobbeleer)
 
-![Discord badge](https://img.shields.io/discord/1023597603331526656)
+[![Discord badge](https://img.shields.io/discord/1023597603331526656?logo=discord&logoColor=white)](https://discord.com/invite/n7E3DkXssv)
 
 What started as the offspring of [oh-my-posh2](https://github.com/JanDeDobbeleer/oh-my-posh2) for PowerShell
 resulted in a cross platform, highly customizable and extensible prompt theme engine. After 4 years of working
@@ -51,26 +49,24 @@ on oh-my-posh, a modern and more efficient tool was needed to suit my personal n
 
 ## :heart: Support :heart:
 
-[![Swag][swag-badge]][swag] - Show your love with a t-shirt!
+<!-- markdownlint-disable no-inline-html line-length -->
+<a href="https://commitgoods.com/collections/oh-my-posh?utm_source=github&amp;utm_medium=referral">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://cdn.shopify.com/s/files/1/0101/8752/files/commitgoods-badge-stacked-navy-dark.svg">
+    <img src="https://cdn.shopify.com/s/files/1/0101/8752/files/commitgoods-badge-stacked-navy.svg" height="28" alt="Official merch on commitgoods.com">
+  </picture>
+</a> - Show your love with a t-shirt!
+<!-- markdownlint-enable no-inline-html line-length -->
 
 [![GitHub][github-badge]][github-sponsors] - One time support, or a recurring donation?
 
 [![Ko-Fi][kofi-badge]][kofi] - No coffee, no code.
 
-<!-- markdownlint-disable -->
-<a href="https://polar.sh/oh-my-posh">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://polar.sh/embed/tiers.svg?org=oh-my-posh&darkmode">
-    <img alt="Subscription Tiers on Polar" src="https://polar.sh/embed/tiers.svg?org=oh-my-posh">
-  </picture>
-</a>
-<!-- markdownlint-enable -->
-
 ## Features
 
 * Shell and platform agnostic
 * Easily configurable
-* The **most** configurable prompt utility
+* The __most__ configurable prompt utility
 * Fast
 * Secondary prompt
 * Right prompt
@@ -95,8 +91,6 @@ using Go (and the amazing [README](https://github.com/justjanne/powerline-go))
 
 [kraken]: https://img.shields.io/badge/GitKraken-Legendary%20Git%20Tools-teal?style=plastic&logo=gitkraken
 [kraken-ref]: https://www.gitkraken.com/invite/nQmDPR9D
-[swag-badge]: https://img.shields.io/badge/Swag-Get%20some!-blue
-[swag]: https://swag.ohmyposh.dev
 [github-badge]: https://img.shields.io/badge/-Sponsor-fafbfc?logo=GitHub%20Sponsors
 [github-sponsors]: https://github.com/sponsors/JanDeDobbeleer
 [kofi-badge]: https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee!-%2346b798.svg
@@ -105,3 +99,5 @@ using Go (and the amazing [README](https://github.com/justjanne/powerline-go))
 [docs]: https://ohmyposh.dev
 [release-badge]: https://img.shields.io/github/v/release/jandedobbeleer/oh-my-posh?label=Release
 [release]: https://github.com/JanDeDobbeleer/oh-my-posh/releases/latest
+
+[sponsor-link]: https://buy.polar.sh/polar_cl_qnmZxboq1IDUJo03mk2Jue6ktqZrCXElnzH2s2xbV2R

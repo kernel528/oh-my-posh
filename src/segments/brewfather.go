@@ -10,17 +10,17 @@ import (
 	"sort"
 	"time"
 
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
+	"github.com/jandedobbeleer/oh-my-posh/src/template"
 )
 
-// segment struct, makes templating easier
 type Brewfather struct {
 	Base
 
 	DaysBottledOrFermented *uint
-	TemperatureTrendIcon   string
-	StatusIcon             string
-	DayIcon                string
+	TemperatureTrendIcon   template.Markup
+	StatusIcon             template.Markup
+	DayIcon                template.Markup
 	URL                    string
 	Batch
 	ReadingAge     int
@@ -29,25 +29,25 @@ type Brewfather struct {
 }
 
 const (
-	BFUserID  properties.Property = "user_id"
-	BFBatchID properties.Property = "batch_id"
+	BFUserID  options.Option = "user_id"
+	BFBatchID options.Option = "batch_id"
 
-	BFDoubleUpIcon      properties.Property = "doubleup_icon"
-	BFSingleUpIcon      properties.Property = "singleup_icon"
-	BFFortyFiveUpIcon   properties.Property = "fortyfiveup_icon"
-	BFFlatIcon          properties.Property = "flat_icon"
-	BFFortyFiveDownIcon properties.Property = "fortyfivedown_icon"
-	BFSingleDownIcon    properties.Property = "singledown_icon"
-	BFDoubleDownIcon    properties.Property = "doubledown_icon"
+	BFDoubleUpIcon      options.Option = "doubleup_icon"
+	BFSingleUpIcon      options.Option = "singleup_icon"
+	BFFortyFiveUpIcon   options.Option = "fortyfiveup_icon"
+	BFFlatIcon          options.Option = "flat_icon"
+	BFFortyFiveDownIcon options.Option = "fortyfivedown_icon"
+	BFSingleDownIcon    options.Option = "singledown_icon"
+	BFDoubleDownIcon    options.Option = "doubledown_icon"
 
-	BFPlanningStatusIcon     properties.Property = "planning_status_icon"
-	BFBrewingStatusIcon      properties.Property = "brewing_status_icon"
-	BFFermentingStatusIcon   properties.Property = "fermenting_status_icon"
-	BFConditioningStatusIcon properties.Property = "conditioning_status_icon"
-	BFCompletedStatusIcon    properties.Property = "completed_status_icon"
-	BFArchivedStatusIcon     properties.Property = "archived_status_icon"
+	BFPlanningStatusIcon     options.Option = "planning_status_icon"
+	BFBrewingStatusIcon      options.Option = "brewing_status_icon"
+	BFFermentingStatusIcon   options.Option = "fermenting_status_icon"
+	BFConditioningStatusIcon options.Option = "conditioning_status_icon"
+	BFCompletedStatusIcon    options.Option = "completed_status_icon"
+	BFArchivedStatusIcon     options.Option = "archived_status_icon"
 
-	BFDayIcon properties.Property = "day_icon"
+	BFDayIcon options.Option = "day_icon"
 
 	BFStatusPlanning     string = "Planning"
 	BFStatusBrewing      string = "Brewing"
@@ -125,80 +125,80 @@ func (bf *Brewfather) Enabled() bool {
 	}
 
 	// URL property set to weblink to the full batch page
-	batchID := bf.props.GetString(BFBatchID, "")
+	batchID := bf.options.String(BFBatchID, "")
 	if len(batchID) > 0 {
 		bf.URL = fmt.Sprintf("https://web.brewfather.app/tabs/batches/batch/%s", batchID)
 	}
 
-	bf.DayIcon = bf.props.GetString(BFDayIcon, "d")
+	bf.DayIcon = bf.options.Markup(BFDayIcon, "d")
 
 	return true
 }
 
-func (bf *Brewfather) getTrendIcon(trend float64) string {
+func (bf *Brewfather) getTrendIcon(trend float64) template.Markup {
 	// Not a fan of this logic - wondering if Go lets us do something cleaner...
 	if trend >= 0 {
 		if trend > 4 {
-			return bf.props.GetString(BFDoubleUpIcon, "↑↑")
+			return bf.options.Markup(BFDoubleUpIcon, "↑↑")
 		}
 
 		if trend > 2 {
-			return bf.props.GetString(BFSingleUpIcon, "↑")
+			return bf.options.Markup(BFSingleUpIcon, "↑")
 		}
 
 		if trend > 0.5 {
-			return bf.props.GetString(BFFortyFiveUpIcon, "↗")
+			return bf.options.Markup(BFFortyFiveUpIcon, "↗")
 		}
 
-		return bf.props.GetString(BFFlatIcon, "→")
+		return bf.options.Markup(BFFlatIcon, "→")
 	}
 
 	if trend < -4 {
-		return bf.props.GetString(BFDoubleDownIcon, "↓↓")
+		return bf.options.Markup(BFDoubleDownIcon, "↓↓")
 	}
 
 	if trend < -2 {
-		return bf.props.GetString(BFSingleDownIcon, "↓")
+		return bf.options.Markup(BFSingleDownIcon, "↓")
 	}
 
 	if trend < -0.5 {
-		return bf.props.GetString(BFFortyFiveDownIcon, "↘")
+		return bf.options.Markup(BFFortyFiveDownIcon, "↘")
 	}
 
-	return bf.props.GetString(BFFlatIcon, "→")
+	return bf.options.Markup(BFFlatIcon, "→")
 }
 
-func (bf *Brewfather) getBatchStatusIcon(batchStatus string) string {
+func (bf *Brewfather) getBatchStatusIcon(batchStatus string) template.Markup {
 	switch batchStatus {
 	case BFStatusPlanning:
-		return bf.props.GetString(BFPlanningStatusIcon, "\uF8EA")
+		return bf.options.Markup(BFPlanningStatusIcon, "\uF8EA")
 	case BFStatusBrewing:
-		return bf.props.GetString(BFBrewingStatusIcon, "\uF7DE")
+		return bf.options.Markup(BFBrewingStatusIcon, "\uF7DE")
 	case BFStatusFermenting:
-		return bf.props.GetString(BFFermentingStatusIcon, "\uF499")
+		return bf.options.Markup(BFFermentingStatusIcon, "\uF499")
 	case BFStatusConditioning:
-		return bf.props.GetString(BFConditioningStatusIcon, "\uE372")
+		return bf.options.Markup(BFConditioningStatusIcon, "\uE372")
 	case BFStatusCompleted:
-		return bf.props.GetString(BFCompletedStatusIcon, "\uF7A5")
+		return bf.options.Markup(BFCompletedStatusIcon, "\uF7A5")
 	case BFStatusArchived:
-		return bf.props.GetString(BFArchivedStatusIcon, "\uF187")
+		return bf.options.Markup(BFArchivedStatusIcon, "\uF187")
 	default:
 		return ""
 	}
 }
 
 func (bf *Brewfather) getResult() (*Batch, error) {
-	userID := bf.props.GetString(BFUserID, "")
+	userID := bf.options.Template(BFUserID, "", bf)
 	if userID == "" {
 		return nil, errors.New("missing Brewfather user id (user_id)")
 	}
 
-	apiKey := bf.props.GetString(APIKey, "")
+	apiKey := bf.options.Template(APIKey, "", bf)
 	if apiKey == "" {
 		return nil, errors.New("missing Brewfather api key (api_key)")
 	}
 
-	batchID := bf.props.GetString(BFBatchID, "")
+	batchID := bf.options.Template(BFBatchID, "", bf)
 	if batchID == "" {
 		return nil, errors.New("missing Brewfather batch id (batch_id)")
 	}
@@ -209,7 +209,7 @@ func (bf *Brewfather) getResult() (*Batch, error) {
 	batchURL := fmt.Sprintf("https://api.brewfather.app/v1/batches/%s", batchID)
 	batchReadingsURL := fmt.Sprintf("https://api.brewfather.app/v1/batches/%s/readings", batchID)
 
-	httpTimeout := bf.props.GetInt(properties.HTTPTimeout, properties.DefaultHTTPTimeout)
+	httpTimeout := bf.options.Int(options.HTTPTimeout, options.DefaultHTTPTimeout)
 
 	// batch
 	addAuthHeader := func(request *http.Request) {
@@ -257,7 +257,6 @@ func (bf *Brewfather) getResult() (*Batch, error) {
 	return &batch, nil
 }
 
-// Unit conversion functions available to template.
 func (bf *Brewfather) DegCToF(degreesC float64) float64 {
 	return math.Round(10*((degreesC*1.8)+32)) / 10 // 1 decimal place
 }

@@ -3,35 +3,35 @@ package segments
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	http2 "net/http"
 	"time"
 
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
+	"github.com/jandedobbeleer/oh-my-posh/src/template"
 )
 
-// segment struct, makes templating easier
 type Nightscout struct {
 	Base
 
-	TrendIcon string
+	TrendIcon template.Markup
 	NightscoutData
 }
 
 const (
 	// Your complete Nightscout URL and APIKey like this
-	URL     properties.Property = "url"
-	Headers properties.Property = "headers"
+	URL     options.Option = "url"
+	Headers options.Option = "headers"
 
-	DoubleUpIcon      properties.Property = "doubleup_icon"
-	SingleUpIcon      properties.Property = "singleup_icon"
-	FortyFiveUpIcon   properties.Property = "fortyfiveup_icon"
-	FlatIcon          properties.Property = "flat_icon"
-	FortyFiveDownIcon properties.Property = "fortyfivedown_icon"
-	SingleDownIcon    properties.Property = "singledown_icon"
-	DoubleDownIcon    properties.Property = "doubledown_icon"
+	DoubleUpIcon      options.Option = "doubleup_icon"
+	SingleUpIcon      options.Option = "singleup_icon"
+	FortyFiveUpIcon   options.Option = "fortyfiveup_icon"
+	FlatIcon          options.Option = "flat_icon"
+	FortyFiveDownIcon options.Option = "fortyfivedown_icon"
+	SingleDownIcon    options.Option = "singledown_icon"
+	DoubleDownIcon    options.Option = "doubledown_icon"
 )
 
-// NightscoutData struct contains the API data
 type NightscoutData struct {
 	DateString time.Time `json:"dateString"`
 	SysTime    time.Time `json:"sysTime"`
@@ -44,6 +44,37 @@ type NightscoutData struct {
 	Trend      int       `json:"trend"`
 	UtcOffset  int       `json:"utcOffset"`
 	Mills      int64     `json:"mills"`
+}
+
+// Some Nightscout API providers (e.g. T1Pal) return the date field as a float instead of an integer.
+func (n *NightscoutData) UnmarshalJSON(data []byte) error {
+	type Alias NightscoutData
+	aux := &struct {
+		*Alias
+		Date json.Number `json:"date"`
+	}{
+		Alias: (*Alias)(n),
+	}
+
+	if err := json.Unmarshal(data, aux); err != nil {
+		return err
+	}
+
+	if aux.Date == "" {
+		return nil
+	}
+
+	if i, err := aux.Date.Int64(); err == nil {
+		n.Date = i
+		return nil
+	}
+
+	if f, err := aux.Date.Float64(); err == nil {
+		n.Date = int64(f)
+		return nil
+	}
+
+	return fmt.Errorf("date field must be a valid number, got: %s", aux.Date)
 }
 
 func (ns *Nightscout) Template() string {
@@ -61,22 +92,22 @@ func (ns *Nightscout) Enabled() bool {
 	return true
 }
 
-func (ns *Nightscout) getTrendIcon() string {
+func (ns *Nightscout) getTrendIcon() template.Markup {
 	switch ns.Direction {
 	case "DoubleUp":
-		return ns.props.GetString(DoubleUpIcon, "↑↑")
+		return ns.options.Markup(DoubleUpIcon, "↑↑")
 	case "SingleUp":
-		return ns.props.GetString(SingleUpIcon, "↑")
+		return ns.options.Markup(SingleUpIcon, "↑")
 	case "FortyFiveUp":
-		return ns.props.GetString(FortyFiveUpIcon, "↗")
+		return ns.options.Markup(FortyFiveUpIcon, "↗")
 	case "Flat":
-		return ns.props.GetString(FlatIcon, "→")
+		return ns.options.Markup(FlatIcon, "→")
 	case "FortyFiveDown":
-		return ns.props.GetString(FortyFiveDownIcon, "↘")
+		return ns.options.Markup(FortyFiveDownIcon, "↘")
 	case "SingleDown":
-		return ns.props.GetString(SingleDownIcon, "↓")
+		return ns.options.Markup(SingleDownIcon, "↓")
 	case "DoubleDown":
-		return ns.props.GetString(DoubleDownIcon, "↓↓")
+		return ns.options.Markup(DoubleDownIcon, "↓↓")
 	default:
 		return ""
 	}
@@ -95,10 +126,10 @@ func (ns *Nightscout) getResult() (*NightscoutData, error) {
 		return result[0], nil
 	}
 
-	url := ns.props.GetString(URL, "")
-	httpTimeout := ns.props.GetInt(properties.HTTPTimeout, properties.DefaultHTTPTimeout)
+	url := ns.options.Template(URL, "", ns)
+	httpTimeout := ns.options.Int(options.HTTPTimeout, options.DefaultHTTPTimeout)
 
-	headers := ns.props.GetKeyValueMap(Headers, map[string]string{})
+	headers := ns.options.KeyValueMap(Headers, map[string]string{})
 	modifiers := func(request *http2.Request) {
 		for key, value := range headers {
 			request.Header.Add(key, value)

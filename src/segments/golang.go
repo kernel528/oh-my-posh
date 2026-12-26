@@ -1,9 +1,10 @@
 package segments
 
 import (
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
+	"strings"
+
 	"github.com/jandedobbeleer/oh-my-posh/src/regex"
-	"golang.org/x/mod/modfile"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
 )
 
 type Golang struct {
@@ -11,8 +12,8 @@ type Golang struct {
 }
 
 const (
-	ParseModFile  properties.Property = "parse_mod_file"
-	ParseWorkFile properties.Property = "parse_work_file"
+	ParseModFile    options.Option = "parse_mod_file"
+	ParseGoWorkFile options.Option = "parse_go_work_file"
 )
 
 func (g *Golang) Template() string {
@@ -20,33 +21,48 @@ func (g *Golang) Template() string {
 }
 
 func (g *Golang) Enabled() bool {
-	g.extensions = []string{"*.go", "go.mod", "go.sum", "go.work", "go.work.sum"}
-	g.commands = []*cmd{
-		{
-			regex:      `(?P<version>((?P<major>[0-9]+).(?P<minor>[0-9]+)(.(?P<patch>[0-9]+))?))`,
-			getVersion: g.getVersion,
-		},
-		{
-			executable: "go",
-			args:       []string{"version"},
-			regex:      `(?:go(?P<version>((?P<major>[0-9]+).(?P<minor>[0-9]+)(.(?P<patch>[0-9]+))?)))`,
-		},
-	}
-	g.versionURLTemplate = "https://golang.org/doc/go{{ .Major }}.{{ .Minor }}"
+	g.loadSpec()
 
 	return g.Language.Enabled()
 }
 
-// getVersion returns the version of the Go language
-// It first checks if the go.mod file is present and if it is, it parses the file to get the version
-// If the go.mod file is not present, it checks if the go.work file is present and if it is, it parses the file to get the version
-// If neither file is present, it returns an empty string
+// Activation implements the activation gate; see Language.activation.
+func (g *Golang) Activation() Activation {
+	g.loadSpec()
+
+	return g.activation()
+}
+
+func (g *Golang) loadSpec() {
+	g.extensions = []string{"*.go", "go.mod", "go.sum", "go.work", "go.work.sum"}
+	g.tooling = map[string]*cmd{
+		"mod": {
+			regex:      `(?P<version>((?P<major>[0-9]+).(?P<minor>[0-9]+)(.(?P<patch>[0-9]+))?))`,
+			getVersion: g.getVersion,
+		},
+		// Not marked versionCacheable: with GOTOOLCHAIN=auto (the default
+		// since Go 1.21), `go version` itself - not just build/run/test -
+		// reads the nearest go.mod/go.work's go/toolchain directive and can
+		// switch to a different installed (or downloaded) toolchain before
+		// reporting its version. The same resolved "go" binary can therefore
+		// print a different version depending on the project it runs in;
+		// verified directly against this repo's toolchain.
+		"go": {
+			executable: "go",
+			args:       []string{versionArg},
+			regex:      `(?:go(?P<version>((?P<major>[0-9]+).(?P<minor>[0-9]+)(.(?P<patch>[0-9]+))?)))`,
+		},
+	}
+	g.defaultTooling = []string{"mod", "go"}
+	g.versionURLTemplate = "https://golang.org/doc/go{{ .Major }}.{{ .Minor }}"
+}
+
 func (g *Golang) getVersion() (string, error) {
-	if g.props.GetBool(ParseModFile, false) {
+	if g.options.Bool(ParseModFile, false) {
 		return g.parseModFile()
 	}
 
-	if g.props.GetBool(ParseWorkFile, false) {
+	if g.options.Bool(ParseGoWorkFile, false) {
 		return g.parseWorkFile()
 	}
 
@@ -60,13 +76,14 @@ func (g *Golang) parseModFile() (string, error) {
 	}
 
 	contents := g.env.FileContent(gomod.Path)
-	file, err := modfile.Parse(gomod.Path, []byte(contents), nil)
-	if err != nil {
-		return "", err
-	}
 
-	if file.Go.Version != "" {
-		return file.Go.Version, nil
+	// the go directive is a top-level "go <version>" line; module paths in
+	// require blocks always contain a slash or dot so they never match
+	for line := range strings.Lines(contents) {
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && fields[0] == "go" && fields[1][0] >= '0' && fields[1][0] <= '9' {
+			return fields[1], nil
+		}
 	}
 
 	// ignore when no version is found in go.mod file

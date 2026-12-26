@@ -7,10 +7,12 @@ sidebar_label: Secondary prompt
 import Config from "@site/src/components/Config.js";
 
 :::info
-This feature only works in `powershell`, `zsh` and `bash` for the time being.
+This feature works in `powershell`, `zsh`, `bash`, `nushell` and `yash`.
 :::
 
 The secondary prompt is displayed when a command text spans multiple lines. The default is `> `.
+It is rendered once during shell initialization. In Nushell, running `oh-my-posh init nu` refreshes the autoload file.
+The `.ShellVersion` template property is unavailable during initialization.
 
 You can use go [text/template][go-text-template] templates extended with [sprig][sprig] to enrich the text.
 Environment variables are available, just like the [`console_title_template`][console-title] functionality.
@@ -29,13 +31,14 @@ You need to extend or create a custom theme with your secondary prompt override.
   }}
 />
 
-## Properties
+## Options
 
-| Name         | Type     | Description                                                                                                                    |
-| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `background` | `string` | [color][colors]                                                                                                                |
-| `foreground` | `string` | [color][colors]                                                                                                                |
-| `template`   | `string` | a go [text/template][go-text-template] template extended with [sprig][sprig] utilizing the properties below - defaults to `> ` |
+| Name                   | Type      | Description                                                                                                                                       |
+| ---------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `background`           | `string`  | [color][colors]                                                                                                                                 |
+| `foreground`           | `string`  | [color][colors]                                                                                                                                 |
+| `template`             | `string`  | a go [text/template][go-text-template] template extended with [sprig][sprig] utilizing the properties below - defaults to `> `                  |
+| `multiline_keepprompt` | `boolean` | when `true`, a multi-line command is kept in a single buffer so the primary prompt stays in place until the whole command is submitted (Zsh only). Continuation lines are part of that buffer and get no secondary prompt, so `template` is not rendered for them. Defaults to `false` |
 
 ## Template ([info][templates])
 

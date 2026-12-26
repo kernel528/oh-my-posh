@@ -8,7 +8,7 @@ import (
 	"net/url"
 
 	"github.com/jandedobbeleer/oh-my-posh/src/log"
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
 )
 
 type Owm struct {
@@ -22,20 +22,11 @@ type Owm struct {
 }
 
 const (
-	// APIKey openweathermap api key
-	APIKey properties.Property = "api_key"
-	// Location openweathermap location
-	Location properties.Property = "location"
-	// Units openweathermap units
-	Units properties.Property = "units"
-	// CacheKeyResponse key used when caching the response
-	CacheKeyResponse string = "owm_response"
-	// CacheKeyURL key used when caching the url responsible for the response
-	CacheKeyURL string = "owm_url"
-	// Environmental variable to dynamically set the Open Map API key
-	OWMAPIKey string = "POSH_OWM_API_KEY"
-	// Environmental variable to dynamically set the location string
-	OWMLocationKey string = "POSH_OWM_LOCATION"
+	APIKey           options.Option = "api_key"
+	Location         options.Option = "location"
+	Units            options.Option = "units"
+	CacheKeyResponse string         = "owm_response"
+	CacheKeyURL      string         = "owm_url"
 )
 
 type weather struct {
@@ -70,24 +61,20 @@ func (d *Owm) Template() string {
 func (d *Owm) getResult() (*owmDataResponse, error) {
 	response := new(owmDataResponse)
 
-	apikey := properties.OneOf(d.props, d.env.Getenv(OWMAPIKey), APIKey, "apiKey")
-	if apikey == "" {
-		apikey = "."
-	}
-
+	apikey := d.options.Template(APIKey, "", d)
 	if apikey == "" {
 		return nil, errors.New("no api key found")
 	}
 
-	location := d.props.GetString(Location, d.env.Getenv(OWMLocationKey))
+	location := d.options.Template(Location, "", d)
 	if location == "" {
 		return nil, errors.New("no location found")
 	}
 
 	location = url.QueryEscape(location)
 
-	units := d.props.GetString(Units, "standard")
-	httpTimeout := d.props.GetInt(properties.HTTPTimeout, properties.DefaultHTTPTimeout)
+	units := d.options.String(Units, "standard")
+	httpTimeout := d.options.Int(options.HTTPTimeout, options.DefaultHTTPTimeout)
 
 	d.URL = fmt.Sprintf("https://api.openweathermap.org/data/2.5/weather?q=%s&units=%s&appid=%s", location, units, apikey)
 
@@ -105,7 +92,7 @@ func (d *Owm) getResult() (*owmDataResponse, error) {
 }
 
 func (d *Owm) setStatus() error {
-	units := d.props.GetString(Units, "standard")
+	units := d.options.String(Units, "standard")
 
 	q, err := d.getResult()
 	if err != nil {

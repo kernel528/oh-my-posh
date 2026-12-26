@@ -6,13 +6,14 @@
       "segments": [
         {
           "foreground": "#98C379",
+          "foreground_templates": ["{{ if gt .Code 0 }}#E06C75{{ end }}"],
           "style": "plain",
           "template": "\u279c",
           "type": "text"
         },
         {
           "foreground": "#56B6C2",
-          "properties": {
+          "options": {
             "style": "folder"
           },
           "style": "plain",
@@ -28,17 +29,11 @@
           "style": "plain",
           "template": " <#5FAAE8>git:(</>{{ .HEAD }}{{ if or .Working.Changed .Staging.Changed }} <red>{{ if .Working.Changed }}{{ .Working.String }}{{ end }}{{ if and .Working.Changed .Staging.Changed }} {{ end }}{{ if .Staging.Changed }}{{ .Staging.String }}{{ end }}</>{{ else }} <green>o</>{{ end }}{{ if or (gt .Ahead 0) (gt .Behind 0) }} <cyan>{{ .BranchStatus }}</>{{ end }}<#5FAAE8>)</>",
           "type": "git"
-        },
-        {
-          "foreground": "#BF616A",
-          "style": "plain",
-          "template": " \u2717",
-          "type": "status"
         }
       ],
       "type": "prompt"
     }
   ],
   "final_space": true,
-  "version": 3
+  "version": 4
 }

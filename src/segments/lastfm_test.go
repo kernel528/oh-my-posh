@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
 	"github.com/jandedobbeleer/oh-my-posh/src/runtime/mock"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -26,13 +26,13 @@ func TestLFMSegmentSingle(t *testing.T) {
 		{
 			Case:            "All Defaults",
 			APIJSONResponse: `{"recenttracks":{"track":[{"artist":{"#text":"C.Gambino"},"name":"Automatic","@attr":{"nowplaying":"true"}}]}}`,
-			ExpectedString:  "\uE602 C.Gambino - Automatic",
+			ExpectedString:  "\uf04b C.Gambino - Automatic",
 			ExpectedEnabled: true,
 		},
 		{
 			Case:            "Custom Template",
 			APIJSONResponse: `{"recenttracks":{"track":[{"artist":{"#text":"C.Gambino"},"name":"Automatic","@attr":{"nowplaying":"true"}}]}}`,
-			ExpectedString:  "\uE602 C.Gambino - Automatic",
+			ExpectedString:  "\uf04b C.Gambino - Automatic",
 			ExpectedEnabled: true,
 			Template:        "{{ .Icon }}{{ if ne .Status \"stopped\" }}{{ .Full }}{{ end }}",
 		},
@@ -53,10 +53,10 @@ func TestLFMSegmentSingle(t *testing.T) {
 
 	for _, tc := range cases {
 		env := &mock.Environment{}
-		props := properties.Map{
-			APIKey:                 "key",
-			Username:               "KibbeWater",
-			properties.HTTPTimeout: 20000,
+		props := options.Map{
+			APIKey:              "key",
+			Username:            "KibbeWater",
+			options.HTTPTimeout: 20000,
 		}
 
 		env.On("HTTPRequest", LFMAPIURL).Return([]byte(tc.APIJSONResponse), tc.Error)

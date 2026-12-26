@@ -18,33 +18,51 @@ These properties can be used anywhere, in any segment. If a segment contains a p
 the segment property value will be used instead. In case you want to use the global property, you can prefix
 it with `.$` to reference it directly.
 
-| Name            | Type                  | Description                                                                 |
-| --------------- | --------------------- | --------------------------------------------------------------------------- |
-| `.Root`         | `boolean`             | is the current user root/admin or not                                       |
-| `.PWD`          | `string`              | the current working directory (`~` for `$HOME`)                             |
-| `.AbsolutePWD`  | `string`              | the current working directory (unaltered)                                   |
-| `.PSWD`         | `string`              | the current non-filesystem working directory in PowerShell                  |
-| `.Folder`       | `string`              | the current working folder                                                  |
-| `.Shell`        | `string`              | the current shell name                                                      |
-| `.ShellVersion` | `string`              | the current shell version                                                   |
-| `.SHLVL`        | `int`                 | the current shell level                                                     |
-| `.UserName`     | `string`              | the current user name                                                       |
-| `.HostName`     | `string`              | the host name                                                               |
-| `.Code`         | `int`                 | the last exit code                                                          |
-| `.Jobs`         | `int`                 | number of background jobs (only available for zsh, PowerShell, and Nushell) |
-| `.OS`           | `string`              | the operating system                                                        |
-| `.WSL`          | `boolean`             | in WSL yes/no                                                               |
-| `.Templates`    | `string`              | the [templates][templates] result                                           |
-| `.PromptCount`  | `int`                 | the prompt counter, increments with 1 for every prompt invocation           |
-| `.Version`      | `string`              | the Oh My Posh version                                                      |
-| `.Segment`      | [`Segment`](#segment) | the current segment's metadata                                              |
+| Name            | Type                  | Description                                                                       |
+| --------------- | --------------------- | --------------------------------------------------------------------------------- |
+| `.Root`         | `boolean`             | is the current user root/admin or not                                             |
+| `.PWD`          | `string`              | the current working directory (`~` for `$HOME`)                                   |
+| `.AbsolutePWD`  | `string`              | the current working directory (unaltered)                                         |
+| `.PSWD`         | `string`              | the current non-filesystem working directory in PowerShell                        |
+| `.Folder`       | `string`              | the current working folder                                                        |
+| `.Shell`        | `string`              | the current shell name. The value may be overridden by [`maps.shell_name`][maps]. |
+| `.ShellVersion` | `string`              | the current shell version                                                         |
+| `.SHLVL`        | `int`                 | the current shell level                                                           |
+| `.UserName`     | `string`              | the current user name                                                             |
+| `.HostName`     | `string`              | the host name                                                                     |
+| `.Code`         | `int`                 | the last exit code                                                                |
+| `.Executed`     | `boolean`             | false when the shell just started or enter was pressed without a command          |
+| `.Jobs`         | `int`                 | number of background jobs (only available for zsh, bash, PowerShell, and Nushell) |
+| `.OS`           | `string`              | the operating system                                                              |
+| `.WSL`          | `boolean`             | in WSL yes/no                                                                     |
+| `.Templates`    | `string`              | the [templates][templates] result                                                 |
+| `.PromptCount`  | `int`                 | the prompt counter, increments with 1 for every prompt invocation                 |
+| `.Version`      | `string`              | the Oh My Posh version                                                            |
+| `.Segment`      | [`Segment`](#segment) | the current segment's metadata                                                    |
+
+### Prompt timing
+
+- `.PromptCreatedAt` (`time.Time`): when the primary prompt's template context was created, before rendering.
+  Extra prompts reuse that timestamp. It is the zero time when no timestamp is available.
+- `.PromptElapsedTime` (`int64`): milliseconds from `.PromptCreatedAt` to the current render.
+  It is `0` on the primary prompt or when the timestamp is unavailable.
+
+These properties do not require a time segment. They measure prompt lifetime, not command execution time or user
+inactivity: elapsed time includes typing and editing. Prompt creation is not the previous command's exact finish time.
+
+The timestamp is stored for the shell session independently of the segment cache's 24-hour expiry.
+Use `.PromptCreatedAt.IsZero` to distinguish an unavailable timestamp from a real value.
+
+Pre-rendered transient prompts use the primary prompt's context, so their `.PromptElapsedTime` is `0`.
+Set [`transient_prompt.pre_render`][transient-timing] to `false` to evaluate it when input is submitted instead.
+Nushell evaluates transient prompts before reading input regardless of this option; see the linked timing details.
 
 ### Segment
 
-| Name             | Type     | Description                               |
-| ---------------- | -------- | ----------------------------------------- |
-| `.Segment.Index` | `int`    | the current segment's index (as rendered) |
-| `.Segment.Text`  | `string` | the segment's rendered text               |
+| Name             | Type     | Description                                 |
+| ---------------- | -------- | ------------------------------------------- |
+| `.Segment.Index` | `int`    | the current segment's index (as rendered)   |
+| `.Segment.Text`  | `Markup` | the segment's rendered text, anchors intact |
 
 ## Environment variables
 
@@ -120,21 +138,19 @@ $env.SET_POSHCONTEXT = {
 
 ## Config variables
 
-| Name           | Type  | Description                                              |
-| -------------- | ----- | -------------------------------------------------------- |
-| `.Var.VarName` | `any` | Any config variable where `VarName` is the variable name |
+| Name           | Type  | Description                                                                              |
+| -------------- | ----- | ---------------------------------------------------------------------------------------- |
+| `.Var.VarName` | `any` | Any config variable; string values are trusted markup, so color and style anchors render |
 
 ### Example
 
 <Config
   data={{
-    version: 3,
-    // highlight-start
+    version: 4,
     var: {
       Hello: "hello",
       World: "world",
     },
-    // highlight-end
     blocks: [
       {
         type: "prompt",
@@ -144,18 +160,20 @@ $env.SET_POSHCONTEXT = {
             type: "text",
             style: "plain",
             foreground: "p:white",
-            // highlight-next-line
             template: "{{ .Var.Hello }} {{ .Var.World }} ",
           },
         ],
       },
     ],
   }}
+  metastring={{
+    json: "{3-6,16}",
+    yaml: "{2-4,12}",
+    toml: "{3-5,15}",
+  }}
 />
 
 ## Template logic
-
-<!--  markdownlint-disable MD013 -->
 
 | Template                                                             | Description                                                                                                                                                                                                                                                                                                     |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -169,8 +187,6 @@ $env.SET_POSHCONTEXT = {
 | `{{range .Array}} {{end}}`                                           | Range statement, where Array is an array, slice, map, or channel.                                                                                                                                                                                                                                               |
 | `{{ lt 3 4 }}`                                                       | This lt comparison function evaluates to true since 3 is less than 4 (other boolean operators: eq, ne, lt, le, gt, ge).                                                                                                                                                                                         |
 
-<!-- markdownlint-enable MD013 -->
-
 ## Helper functions
 
 ### Sprig
@@ -181,8 +197,6 @@ use them.
 
 ### Custom
 
-<!-- markdownlint-disable MD013 -->
-
 | Template                                                           | Description                                                                                                                |
 | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | `{{ url .UpstreamIcon .UpstreamURL }}`                             | Create an `OSC8` hyperlink to a website to open your default browser (needs terminal [support][terminal-list-hyperlinks]). |
@@ -191,11 +205,14 @@ use them.
 | `{{ if glob "*.go" }}OK{{ else }}NOK{{ end }}`                     | Exposes [filepath.Glob][glob] as a boolean template function.                                                              |
 | `{{ if matchP ".*\\.Repo$" .Path }}Repo{{ else }}No Repo{{ end }}` | Exposes [regexp.MatchString][regexpms] as a boolean template function.                                                     |
 | `{{ replaceP "c.t" "cut code cat" "dog" }}`                        | Exposes [regexp.ReplaceAllString][regexpra] as a string template function.                                                 |
+| `{{ trunc 5 .Text }}`                                               | Keep at most five Unicode characters from the start; a negative length keeps characters from the end.                     |
+| `{{ truncE 5 .Text }}`                                              | Append `…` when truncating; it counts toward the limit. Negative lengths keep the end and prefix `…`.                      |
 | <code>\{\{ .Code &vert; hresult \}\}</code>                        | Transform a status code to its HRESULT value for easy troubleshooting. For example `-1978335212` becomes `0x8A150014`.     |
 | `{{ readFile ".version.json" }}`                                   | Read a file in the current directory. Returns a string.                                                                    |
+| `{{ cmd "who" }}`                                                  | Run an OS command and return trimmed output. Pass additional arguments after the command name (e.g. `{{ cmd "git" "log" "--oneline" "-1" }}`). Returns an error if the command fails. **Warning:** this executes arbitrary OS commands as the current user. Only use `cmd` with trusted themes/configs, and never with untrusted templates or configs loaded from remote URLs.             |
 | `{{ random (list \"a\" 2 .MyThirdItem) }}`                         | Selects a random element from a list. The list can be an array or slice containing any types (use sprig's `list`).         |
-
-<!-- markdownlint-enable MD013 -->
+| `{{ localeShortDate .SomeTime }}`                                  | Format a `time.Time` value using the OS short-date regional setting (e.g. `2026-04-25`). Falls back to `2006-01-02`.       |
+| `{{ localeShortTime .SomeTime }}`                                  | Format a `time.Time` value using the OS short-time regional setting (e.g. `17:59`). Falls back to `15:04`.                 |
 
 ## Cross segment template properties
 
@@ -226,28 +243,28 @@ to distinct between both.
   data={{
     segments: [
       {
-        type: "command",
-        alias: "Hello",
+        type: "git",
+        alias: "GitMain",
         style: "plain",
         foreground: "#ffffff",
-        properties: {
-          command: "echo Hello",
+        options: {
+          branch_icon: "",
         },
       },
       {
-        type: "command",
-        alias: "World",
+        type: "git",
+        alias: "GitSecondary",
         style: "plain",
         foreground: "#ffffff",
-        properties: {
-          command: "echo World",
+        options: {
+          branch_icon: "",
         },
       },
       {
         type: "text",
         style: "plain",
         foreground: "#ffffff",
-        template: "{{ .Segments.Hello.Output }} {{ .Segments.World.Output }}",
+        template: "{{ .Segments.GitMain.HEAD }} - {{ .Segments.GitSecondary.HEAD }}",
       },
     ],
   }}
@@ -280,13 +297,13 @@ You can make use of the following syntax to decorate text:
 This can be used in templates and icons/text inside your config.
 
 [terminal-list-hyperlinks]: https://gist.github.com/egmontkob/eb114294efbcd5adb1944c9f3cb5feda
-[path-segment]: /docs/path
-[git-segment]: /docs/git
 [go-text-template]: https://pkg.go.dev/text/template
 [sprig]: https://masterminds.github.io/sprig/
 [glob]: https://pkg.go.dev/path/filepath#Glob
 [git]: /docs/segments/scm/git
+[maps]: /docs/configuration/general#maps
 [status]: /docs/segments/system/status
 [templates]: /docs/configuration/segment
+[transient-timing]: /docs/configuration/transient#prompt-timing
 [regexpms]: https://pkg.go.dev/regexp#Regexp.MatchString
 [regexpra]: https://pkg.go.dev/regexp#Regexp.ReplaceAllString

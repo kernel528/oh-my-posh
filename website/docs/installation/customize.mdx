@@ -1,7 +1,7 @@
 ---
 id: customize
 title: Customize
-sidebar_label: 🧩 Customize
+sidebar_label: Customize
 ---
 
 import Tabs from "@theme/Tabs";
@@ -10,20 +10,20 @@ import TabItem from "@theme/TabItem";
 The standard initialization sets Oh My Posh' default, built-in theme.
 
 To set a new configuration or theme you need to change the `--config` option of the `oh-my-posh init <shell>`
-line in your `profile` or `.<shell>rc` script (see [prompt][prompt]).
+line in your `profile` or `.<shell>rc` script (see [shell][shell]).
 
 These are the three possible values the `--config` flag can handle:
-
-- a pointer to a theme, without the extensions
-
-  ```powershell
-  --config 'jandedobbeleer'
-  ```
 
 - a path to a local configuration file
 
   ```powershell
   --config 'C:/Users/Posh/myconfig.omp.json'
+  ```
+
+- a pointer to a theme, without the extensions
+
+  ```powershell
+  --config 'jandedobbeleer'
   ```
 
 - a URL pointing to a remote config
@@ -32,9 +32,15 @@ These are the three possible values the `--config` flag can handle:
   --config 'https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/jandedobbeleer.omp.json'
   ```
 
-### Set the configuration
+:::info
+Using a theme name (like `jandedobbeleer`) or a remote URL requires an active internet connection
+and will download the configuration on shell start. Caching is in place, but for better performance,
+it's recommended to use a local configuration file.
+:::
 
-The example below use a local path to the [jandedobbeleer][jandedobbeleer] theme, adjust the `--config` value
+## Set the configuration
+
+The example below uses a local path to the [jandedobbeleer][jandedobbeleer] theme, adjust the `--config` value
 to reflect your configuration file, local or remote.
 
 <Tabs
@@ -49,6 +55,7 @@ to reflect your configuration file, local or remote.
     { label: 'nu', value: 'nu', },
     { label: 'powershell', value: 'powershell', },
     { label: 'xonsh', value: 'xonsh', },
+    { label: 'yash', value: 'yash', },
     { label: 'zsh', value: 'zsh', },
   ]
 }>
@@ -109,7 +116,6 @@ exec elvish
 
 :::caution
 It is recommended to use the latest version of Fish. Versions below 4.1.0 have issues and do not support [transient prompt].
-
 :::
 
 Adjust the Oh My Posh init line in `~/.config/fish/config.fish` by adding the `--config` flag with
@@ -129,7 +135,7 @@ Once altered, reload your config for the changes to take effect.
 <TabItem value="nu">
 
 :::caution
-Oh My Posh requires Nushell `v0.104.0` or higher.
+Oh My Posh requires Nushell `v0.117.0` or higher.
 :::
 
 Adjust the Oh My Posh init line in the Nushell config file (`$nu.config-path`) by adding the `--config` flag
@@ -182,6 +188,21 @@ exec xonsh
 ```
 
 </TabItem>
+<TabItem value="yash">
+
+Adjust the Oh My Posh init line in `~/.yashrc` by adding the `--config` flag with the location of your configuration.
+
+```bash
+eval "$(oh-my-posh init yash --config ~/jandedobbeleer.omp.json)"
+```
+
+Once altered, reload your profile for the changes to take effect.
+
+```bash
+exec yash
+```
+
+</TabItem>
 <TabItem value="zsh">
 
 Adjust the Oh My Posh init line in `~/.zshrc` by adding the `--config` flag with the location of your configuration.
@@ -206,7 +227,7 @@ Windows user's home folder.
 Inside the WSL, you can find your Windows user's home folder here: `/mnt/c/Users/<WINDOWSUSERNAME>`.
 :::
 
-### Custom configuration
+## Custom configuration
 
 Maybe there's a theme you like, but you don't fancy the colors. Or, maybe there's a segment you
 want to tweak/add, or replace some of the icons with a different one. Whatever the case, **read through
@@ -219,7 +240,7 @@ which can be used to tweak and store as your own custom configuration.
 oh-my-posh config export --config jandedobbeleer --output ~/.mytheme.omp.json
 ```
 
-### Live reloading
+## Live reloading
 
 By default, the configuration is cached for performance reasons. If you make changes to your configuration file
 and want to see those changes reflected in your prompt without restarting your shell, you can use the following
@@ -235,7 +256,7 @@ You can disable live reload with:
 oh-my-posh disable reload
 ```
 
-#### Previewing changes
+### Previewing changes
 
 If you want to preview your changes, you can use the following command to render every configured prompt.
 
@@ -249,17 +270,14 @@ Use the `--force` flag in case you want to render all segments, regardless of th
 oh-my-posh print preview --force
 ```
 
-### Read the docs
+## Read the docs
 
 To fully understand how to customize a theme, read through the documentation in the configuration and segments sections.
 The [configuration][configuration] section covers the basic building blocks and concepts of Oh My Posh themes, while the
 segments section covers how to configure each available segment.
 
-[themes]: themes.md
 [configuration]: configuration/general.mdx
-[prompt]: prompt.mdx
-[jandedobbeleer]: /docs/themes#jandedobbeleer
-[json-schema]: https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json
-[homebrew-problem]: https://github.com/JanDeDobbeleer/oh-my-posh/discussions/2644
-[sign]: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_signing?view=powershell-7.3#methods-of-signing-scripts
+[shell]: shell.mdx
+[jandedobbeleer]: https://github.com/JanDeDobbeleer/oh-my-posh/blob/main/themes/jandedobbeleer.omp.json
+[sign]: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_signing?view=powershell-7.5#methods-of-signing-scripts
 [transient prompt]: /docs/configuration/transient

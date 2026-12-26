@@ -4,20 +4,20 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
 	"github.com/jandedobbeleer/oh-my-posh/src/template"
 	"github.com/jandedobbeleer/oh-my-posh/src/text"
 )
 
 const (
-	StatusTemplate  properties.Property = "status_template"
-	StatusSeparator properties.Property = "status_separator"
+	StatusTemplate  options.Option = "status_template"
+	StatusSeparator options.Option = "status_separator"
 )
 
 type Status struct {
 	Base
 
-	String  string
+	String  template.Markup
 	Meaning string
 	Error   bool
 }
@@ -29,11 +29,11 @@ func (s *Status) Template() string {
 func (s *Status) Enabled() bool {
 	status, pipeStatus := s.env.StatusCodes()
 
-	s.String = s.formatStatus(status, pipeStatus)
+	s.String = template.RawMarkup(s.formatStatus(status, pipeStatus))
 	// Deprecated: Use {{ reason .Code }} instead
 	s.Meaning = template.GetReasonFromStatus(status)
 
-	if s.props.GetBool(properties.AlwaysEnabled, false) {
+	if s.options.Bool(options.AlwaysEnabled, false) {
 		return true
 	}
 
@@ -41,21 +41,21 @@ func (s *Status) Enabled() bool {
 }
 
 func (s *Status) formatStatus(status int, pipeStatus string) string {
-	statusTemplate := s.props.GetString(StatusTemplate, "{{ .Code }}")
+	statusTemplate := s.options.String(StatusTemplate, "{{ .Code }}")
 
 	if status != 0 {
 		s.Error = true
 	}
 
 	if pipeStatus == "" {
-		if txt, err := template.Render(statusTemplate, s); err == nil {
+		if txt, err := template.RenderTrusted(statusTemplate, s); err == nil {
 			return txt
 		}
 
 		return strconv.Itoa(status)
 	}
 
-	StatusSeparator := s.props.GetString(StatusSeparator, "|")
+	StatusSeparator := s.options.String(StatusSeparator, "|")
 
 	builder := text.NewBuilder()
 
@@ -87,7 +87,7 @@ func (s *Status) formatStatus(status int, pipeStatus string) string {
 
 		context.Code = code
 
-		txt, err := template.Render(statusTemplate, context)
+		txt, err := template.RenderTrusted(statusTemplate, context)
 		if err != nil {
 			write(codeStr)
 			continue

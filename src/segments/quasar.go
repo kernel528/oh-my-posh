@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"path/filepath"
 
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
 )
 
 const (
-	FetchDependencies properties.Property = "fetch_dependencies"
+	FetchDependencies options.Option = "fetch_dependencies"
 )
 
 type Package struct {
@@ -24,29 +24,47 @@ type Quasar struct {
 }
 
 func (q *Quasar) Enabled() bool {
-	q.projectFiles = []string{"quasar.config", "quasar.config.js"}
-	q.commands = []*cmd{
-		{
-			executable: "quasar",
-			args:       []string{"--version"},
-			regex:      `(?P<version>((?P<major>[0-9]+).(?P<minor>[0-9]+).(?P<patch>[0-9]+)))`,
-		},
-	}
-	q.versionURLTemplate = "https://github.com/quasarframework/quasar/releases/tag/quasar-v{{ .Full }}"
+	q.loadSpec()
 
 	if !q.Language.Enabled() {
 		return false
 	}
 
-	if q.props.GetBool(FetchDependencies, false) {
+	if q.options.Bool(FetchDependencies, false) {
 		q.fetchDependencies()
 	}
 
 	return true
 }
 
+// Activation implements the activation gate; see Language.activation.
+func (q *Quasar) Activation() Activation {
+	q.loadSpec()
+
+	return q.activation()
+}
+
+func (q *Quasar) loadSpec() {
+	const quasarToolName = "quasar"
+
+	q.projectFiles = []string{"quasar.config", "quasar.config.js"}
+	q.tooling = map[string]*cmd{
+		// quasar --version reports the Quasar CLI's own version, not the
+		// project's quasar/vite dependency versions - those are read
+		// separately from package-lock.json by fetchDependencies below.
+		quasarToolName: {
+			executable:       quasarToolName,
+			args:             []string{versionFlagArg},
+			regex:            versionRegex,
+			versionCacheable: true,
+		},
+	}
+	q.defaultTooling = []string{quasarToolName}
+	q.versionURLTemplate = "https://github.com/quasarframework/quasar/releases/tag/quasar-v{{ .Full }}"
+}
+
 func (q *Quasar) Template() string {
-	return " \uea6a {{.Full}}{{ if .HasVite }} \ueb29 {{ .Vite.Version }}{{ end }} "
+	return " \ue87f {{.Full}}{{ if .HasVite }} \ueb29 {{ .Vite.Version }}{{ end }} "
 }
 
 func (q *Quasar) fetchDependencies() {

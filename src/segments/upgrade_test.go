@@ -6,8 +6,8 @@ import (
 	"github.com/jandedobbeleer/oh-my-posh/src/build"
 	"github.com/jandedobbeleer/oh-my-posh/src/cache"
 	"github.com/jandedobbeleer/oh-my-posh/src/cli/upgrade"
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
 	"github.com/jandedobbeleer/oh-my-posh/src/runtime/mock"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
 
 	"github.com/alecthomas/assert"
 )
@@ -71,18 +71,18 @@ func TestUpgrade(t *testing.T) {
 				Latest:  tc.LatestVersion,
 				Current: tc.CachedVersion,
 			}
-			cache.Set(cache.Device, UPGRADECACHEKEY, data, cache.INFINITE)
+			cache.Device.Set(UPGRADECACHEKEY, data, cache.INFINITE)
 		}
 
 		build.Version = tc.CurrentVersion
 
 		ug := &Upgrade{}
-		ug.Init(properties.Map{}, env)
+		ug.Init(options.Map{}, env)
 
 		enabled := ug.Enabled()
 
 		assert.Equal(t, tc.ExpectedEnabled, enabled, tc.Case)
 
-		cache.DeleteAll(cache.Device)
+		cache.Device.DeleteAll()
 	}
 }

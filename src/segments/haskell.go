@@ -1,8 +1,6 @@
 package segments
 
-import (
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
-)
+import "github.com/jandedobbeleer/oh-my-posh/src/segments/options"
 
 type Haskell struct {
 	Language
@@ -11,42 +9,60 @@ type Haskell struct {
 }
 
 const (
-	StackGhcMode properties.Property = "stack_ghc_mode"
+	StackGhcMode options.Option = "stack_ghc_mode"
 )
 
 func (h *Haskell) Template() string {
 	return languageTemplate
 }
 
+const ghcToolName = "ghc"
+
+const stackToolName = "stack"
+
 func (h *Haskell) Enabled() bool {
-	ghcRegex := `(?P<version>((?P<major>[0-9]+).(?P<minor>[0-9]+).(?P<patch>[0-9]+)))`
-	ghcCmd := &cmd{
-		executable: "ghc",
-		args:       []string{"--numeric-version"},
-		regex:      ghcRegex,
-	}
+	h.loadSpec()
 
-	stackGhcCmd := &cmd{
-		executable: "stack",
-		args:       []string{"ghc", "--", "--numeric-version"},
-		regex:      ghcRegex,
-	}
-
-	h.extensions = []string{"*.hs", "*.lhs", "stack.yaml", "package.yaml", "*.cabal", "cabal.project"}
-	h.commands = []*cmd{ghcCmd}
-	h.versionURLTemplate = "https://www.haskell.org/ghc/download_ghc_{{ .Major }}_{{ .Minor }}_{{ .Patch }}.html"
-
-	switch h.props.GetString(StackGhcMode, "never") {
+	switch h.options.String(StackGhcMode, "never") {
 	case "always":
-		h.commands = []*cmd{stackGhcCmd}
+		h.defaultTooling = []string{stackToolName}
 		h.StackGhc = true
 	case "package":
 		_, err := h.env.HasParentFilePath("stack.yaml", false)
 		if err == nil {
-			h.commands = []*cmd{stackGhcCmd}
+			h.defaultTooling = []string{stackToolName}
 			h.StackGhc = true
 		}
 	}
 
 	return h.Language.Enabled()
+}
+
+// Activation implements the activation gate; see Language.activation.
+func (h *Haskell) Activation() Activation {
+	h.loadSpec()
+
+	return h.activation()
+}
+
+func (h *Haskell) loadSpec() {
+	h.extensions = []string{"*.hs", "*.lhs", "stack.yaml", "package.yaml", "*.cabal", "cabal.project"}
+	h.tooling = map[string]*cmd{
+		ghcToolName: {
+			executable:       ghcToolName,
+			args:             []string{"--numeric-version"},
+			regex:            versionRegex,
+			versionCacheable: true,
+		},
+		// Not marked versionCacheable: stack resolves the GHC version to run
+		// from the project's stack.yaml resolver, so the same stack binary
+		// reports a different version per project.
+		stackToolName: {
+			executable: stackToolName,
+			args:       []string{ghcToolName, "--", "--numeric-version"},
+			regex:      versionRegex,
+		},
+	}
+	h.defaultTooling = []string{ghcToolName}
+	h.versionURLTemplate = "https://www.haskell.org/ghc/download_ghc_{{ .Major }}_{{ .Minor }}_{{ .Patch }}.html"
 }

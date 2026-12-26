@@ -2,7 +2,9 @@ package cache
 
 import (
 	"encoding/gob"
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -12,10 +14,21 @@ import (
 )
 
 type store struct {
+	// mtime is the on-disk file's modification time as of the last load or
+	// refresh. A long-lived process (serve) uses it to detect writes made by
+	// other processes (e.g. toggle) between render cycles - see Refresh.
+	mtime    time.Time
 	cache    *maps.Concurrent[*Entry[any]]
 	filePath string
 	dirty    bool
 	persist  bool
+	// locked is set when the on-disk cache file could not be opened because
+	// another process holds it (e.g. Windows sharing violation that
+	// persisted past the retry window). When true, the store operates
+	// purely in-memory for the lifetime of this process: close() must not
+	// attempt to (re)create the file, since doing so would truncate the
+	// other process's data.
+	locked bool
 }
 
 var (
@@ -37,9 +50,8 @@ func (s Store) new() *store {
 	}
 }
 
-// getStore returns the appropriate store based on the Store identifier
 func (s Store) get() *store {
-	switch s { //nolint:exhaustive
+	switch s {
 	case Device:
 		if device == nil {
 			device = s.new()
@@ -55,7 +67,6 @@ func (s Store) get() *store {
 	}
 }
 
-// Init initializes a store with the given file path
 func (s Store) init(filePath string, persist bool) {
 	defer log.Trace(time.Now(), string(s), filePath)
 
@@ -63,9 +74,21 @@ func (s Store) init(filePath string, persist bool) {
 	store.cache = maps.NewConcurrent[*Entry[any]]()
 	store.filePath = filepath.Join(Path(), filePath)
 	store.persist = persist
+	store.dirty = false
+	store.locked = false
+	store.mtime = time.Time{}
 
 	reader, err := openFile(store.filePath)
 	if err != nil {
+		if errors.Is(err, ErrLocked) {
+			// Another process holds the file. Leave it alone: run this
+			// session purely in-memory, don't mark dirty, don't recreate
+			// on close.
+			log.Debugf("(%s) cache file is locked, running in-memory only", string(s))
+			store.locked = true
+			return
+		}
+
 		// set to dirty so we create it on close
 		log.Error(err)
 		store.dirty = true
@@ -73,6 +96,10 @@ func (s Store) init(filePath string, persist bool) {
 	}
 
 	defer reader.Close()
+
+	if info, err := os.Stat(store.filePath); err == nil {
+		store.mtime = info.ModTime()
+	}
 
 	var list maps.Simple[*Entry[any]]
 
@@ -96,33 +123,134 @@ func (s Store) init(filePath string, persist bool) {
 	}
 }
 
+// Updates the modification time if older than 1 hour, preventing stale
+// session cache files from being cleaned up while reducing steady-state
+// overhead.
+func touchSessionFile(filePath string) {
+	info, err := os.Stat(filePath)
+	if err != nil {
+		return
+	}
+
+	if time.Since(info.ModTime()) <= time.Hour {
+		return
+	}
+
+	if err := os.Chtimes(filePath, time.Now(), time.Now()); err != nil {
+		log.Error(err)
+	}
+}
+
+// Refresh re-syncs the in-memory store with the on-disk file if it has
+// changed since the last load or refresh, merging entries by Timestamp (the
+// newer value wins). A short-lived, one-shot invocation never needs this -
+// init() already loads the current file once. It exists for a long-lived
+// process (serve) that keeps its cache in memory for the session: without
+// it, a write from another process (e.g. `toggle`, `enable`/`disable`)
+// would stay invisible until the daemon exits.
+func (s Store) Refresh() {
+	defer log.Trace(time.Now(), string(s))
+
+	store := s.get()
+	if store == nil || store.locked || store.filePath == "" {
+		return
+	}
+
+	info, err := os.Stat(store.filePath)
+	if err != nil || !info.ModTime().After(store.mtime) {
+		return
+	}
+
+	reader, err := openFile(store.filePath)
+	if err != nil {
+		return
+	}
+
+	defer reader.Close()
+
+	var list maps.Simple[*Entry[any]]
+
+	dec := gob.NewDecoder(reader)
+	if err := dec.Decode(&list); err != nil {
+		log.Error(err)
+		return
+	}
+
+	for key, diskEntry := range list {
+		if diskEntry.Expired() {
+			continue
+		}
+
+		if current, found := store.cache.Get(key); found && current.Timestamp >= diskEntry.Timestamp {
+			continue
+		}
+
+		log.Debugf("(%s) refreshing %s from disk", string(s), key)
+		store.cache.Set(key, diskEntry)
+	}
+
+	store.mtime = info.ModTime()
+}
+
 func (s Store) close() {
 	defer log.Trace(time.Now(), string(s))
 
 	store := s.get()
-	if store == nil || !store.persist || !store.dirty {
+
+	// Pick up any write from another process one last time before a dirty
+	// store overwrites the file, so a change made after the last Refresh
+	// (e.g. right before the shell exits) isn't clobbered by this store's
+	// own, possibly stale, in-memory copy.
+	if store != nil && !store.locked && store.persist && store.dirty {
+		s.Refresh()
+	}
+
+	if store == nil || store.locked || !store.persist || !store.dirty {
+		if s == Session && store != nil && !store.locked && store.filePath != "" {
+			touchSessionFile(store.filePath)
+		}
+
 		log.Debugf("(%s) not persisting", string(s))
 		return
 	}
 
 	cache := store.cache.ToSimple()
 
-	file, err := openFile(store.filePath)
+	file, err := openFileForWrite(store.filePath)
 	if err != nil {
+		if errors.Is(err, ErrLocked) {
+			// Became locked between init and close (e.g. another process
+			// started writing meanwhile) — do not recreate/truncate.
+			log.Debugf("(%s) cache file locked on close, skipping persist", string(s))
+			return
+		}
+
 		log.Error(err)
 		return
 	}
-
-	defer file.Close()
 
 	enc := gob.NewEncoder(file)
 	if err := enc.Encode(cache); err != nil {
 		log.Error(err)
 	}
+
+	if err := file.Close(); err != nil {
+		log.Error(err)
+	}
+
+	// On Windows, the mmap-backed write path doesn't reliably update the
+	// file's on-disk last-write-time (per Microsoft's docs). For the session
+	// store that can lead to an actively-used cache being mistaken for stale
+	// and swept up by cache.Clear(); for either store, a long-lived Refresh
+	// reader (serve) needs a trustworthy mtime to notice this write at all.
+	// Explicitly bump it now that the file is closed (and the mmap
+	// unmap/flush on Windows has happened).
+	if err := os.Chtimes(store.filePath, time.Now(), time.Now()); err != nil {
+		log.Error(err)
+	}
 }
 
-// Get retrieves a typed value from the specified store
-func Get[T any](s Store, key string) (T, bool) {
+func (s Store) Get[T any](key string) (T, bool) {
 	var zero T
 	defer log.Trace(time.Now(), string(s), key)
 
@@ -151,12 +279,21 @@ func Get[T any](s Store, key string) (T, bool) {
 		return typed, true
 	}
 
+	// gob.Register keys its decode-side type map on the exact type it was given,
+	// while encoding an interface value uses the base type. Registering a type
+	// as a pointer (see segment_registry.go) therefore makes every gob round-trip
+	// of a value stored under that type come back as *T instead of T. Accept that
+	// shape here rather than dropping it as a cache miss.
+	if ptr, ok := entry.Value.(*T); ok && ptr != nil {
+		log.Debugf("(%s) found entry: %s - %v", string(s), key, *ptr)
+		return *ptr, true
+	}
+
 	log.Error(fmt.Errorf("(%s) type mismatch for key: %s. Got %T, expected %T", string(s), key, entry.Value, zero))
 	return zero, false
 }
 
-// Set stores a typed value in the specified store
-func Set[T any](s Store, key string, value T, duration Duration) {
+func (s Store) Set[T any](key string, value T, duration Duration) {
 	defer log.Trace(time.Now(), string(s), key)
 
 	store := s.get()
@@ -181,8 +318,7 @@ func Set[T any](s Store, key string, value T, duration Duration) {
 	store.dirty = true
 }
 
-// Delete removes a key from the specified store
-func Delete(s Store, key string) {
+func (s Store) Delete(key string) {
 	defer log.Trace(time.Now(), string(s), key)
 
 	store := s.get()
@@ -196,7 +332,7 @@ func Delete(s Store, key string) {
 	store.dirty = true
 }
 
-func DeleteAll(s Store) {
+func (s Store) DeleteAll() {
 	defer log.Trace(time.Now(), string(s))
 
 	store := s.get()
@@ -209,7 +345,7 @@ func DeleteAll(s Store) {
 	store.dirty = true
 }
 
-func Print(s Store) string {
+func (s Store) Print() string {
 	defer log.Trace(time.Now(), string(s))
 
 	store := s.get()
@@ -228,7 +364,7 @@ func Print(s Store) string {
 		builder.WriteString("\n")
 
 		if entry.Expired() {
-			builder.WriteString(fmt.Sprintf("Key: %s [EXPIRED]\n", key))
+			fmt.Fprintf(&builder, "Key: %s [EXPIRED]\n", key)
 			builder.WriteString("\n")
 			continue
 		}
@@ -242,11 +378,11 @@ func Print(s Store) string {
 			ttlInfo = fmt.Sprintf("expires at %s", expiresAt.Format("2006-01-02 15:04:05"))
 		}
 
-		builder.WriteString(fmt.Sprintf("Key: %s\n", key))
-		builder.WriteString(fmt.Sprintf("  Value: %s\n", fmt.Sprintf("%#v", entry.Value)))
-		builder.WriteString(fmt.Sprintf("  Type: %T\n", entry.Value))
-		builder.WriteString(fmt.Sprintf("  Created: %s\n", time.Unix(entry.Timestamp, 0).Format("2006-01-02 15:04:05")))
-		builder.WriteString(fmt.Sprintf("  TTL: %s\n", ttlInfo))
+		fmt.Fprintf(&builder, "Key: %s\n", key)
+		fmt.Fprintf(&builder, "  Value: %s\n", fmt.Sprintf("%#v", entry.Value))
+		fmt.Fprintf(&builder, "  Type: %T\n", entry.Value)
+		fmt.Fprintf(&builder, "  Created: %s\n", time.Unix(entry.Timestamp, 0).Format("2006-01-02 15:04:05"))
+		fmt.Fprintf(&builder, "  TTL: %s\n", ttlInfo)
 	}
 
 	return builder.String()

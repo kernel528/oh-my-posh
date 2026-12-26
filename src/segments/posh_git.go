@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/jandedobbeleer/oh-my-posh/src/log"
+	"github.com/jandedobbeleer/oh-my-posh/src/template"
 )
 
 const (
@@ -73,27 +74,27 @@ func (g *Git) hasPoshGitStatus() bool {
 
 	g.setBranchStatus()
 
-	if len(g.Upstream) != 0 && g.props.GetBool(FetchUpstreamIcon, false) {
-		g.UpstreamIcon = g.getUpstreamIcon()
+	if len(g.Upstream) != 0 && g.fetchUnit(gitUpstreamIconFields...) {
+		g.UpstreamIcon = g.getUpstreamIcon(remoteNameOrOrigin(g.Upstream))
 	}
 
 	g.poshgit = true
 	return true
 }
 
-func (g *Git) parsePoshGitHEAD(head string) string {
+func (g *Git) parsePoshGitHEAD(head string) template.Markup {
 	// commit
 	if strings.HasSuffix(head, "...)") {
 		head = strings.TrimLeft(head, "(")
 		head = strings.TrimRight(head, ".)")
-		return fmt.Sprintf("%s%s", g.props.GetString(CommitIcon, "\uF417"), head)
+		return template.JoinMarkup(g.options.Markup(CommitIcon, "\uF417"), template.EscapeMarkup(head))
 	}
 	// tag
 	if strings.HasPrefix(head, "(") {
 		head = strings.TrimLeft(head, "(")
 		head = strings.TrimRight(head, ")")
-		return fmt.Sprintf("%s%s", g.props.GetString(TagIcon, "\uF412"), head)
+		return template.JoinMarkup(g.options.Markup(TagIcon, "\uF412"), template.EscapeMarkup(head))
 	}
 	// regular branch
-	return fmt.Sprintf("%s%s", g.props.GetString(BranchIcon, "\uE0A0"), g.formatBranch(head))
+	return template.JoinMarkup(g.options.Markup(BranchIcon, "\uE0A0"), g.formatBranch(head))
 }

@@ -6,7 +6,7 @@ sidebar_label: Jujutsu
 
 ## What
 
-Display Jujutsu information when in a Jujutsu repository.
+Display [Jujutsu][jujutsu] information when in a Jujutsu repository.
 
 ## Sample Configuration
 
@@ -19,45 +19,49 @@ import Config from "@site/src/components/Config.js";
     powerline_symbol: "\uE0B0",
     foreground: "#193549",
     background: "#ffeb3b",
-    properties: {
-      fetch_status: true,
+    options: {
       ignore_working_copy: false,
     },
   }}
 />
 
-## Properties
+## Options
 
 ### Fetching information
 
 As doing Jujutsu (jj) calls can slow down the prompt experience, we do not fetch information by default.
-Set `status_formats` to `true` to enable fetching additional information (and populate the template).
+Working-copy status is fetched when your templates reference one of its fields (`.Working`, `.ChangeID`,
+...): fetching is driven entirely by what you render. The `fetch_status` option no longer exists and is
+ignored silently in existing configs.
 
-| Name                  |        Type         | Default | Description                                                                                                                                                                                                                                                      |
-| --------------------- | :-----------------: | :-----: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `change_id_min_len`   |        `int`        | `0`     | `ChangeID` will be at least this many characters, even if a shorter one would be unique                                                                                                                                                                          |
-| `fetch_status`        |      `boolean`      | `false` | fetch the local changes                                                                                                                                                                                                                                          |
-| `ignore_working_copy` |      `boolean`      | `true`  | don't snapshot/update the working copy                                                                                                                                                                                                                           |
-| `native_fallback`     |      `boolean`      | `false` | when set to `true` and `jj.exe` is not available when inside a WSL2 shared Windows drive, we will fallback to the native `jj` executable to fetch data. Not all information can be displayed in this case                                                        |
-| `status_formats`      | `map[string]string` |         | a key, value map allowing to override how individual status items are displayed. For example, `"status_formats": { "Added": "Added: %d" }` will display the added count as `Added: 1` instead of `+1`. See the [Status](#status) section for available overrides |
+| Name                  |        Type         | Default  | Description                                                                                                                                                                                                                                                      |
+| --------------------- | :-----------------: | :------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `change_id_min_len`   |        `int`        |   `0`    | `ChangeID` will be at least this many characters, even if a shorter one would be unique                                                                                                                                                                          |
+| `ignore_working_copy` |      `boolean`      |  `true`  | don't snapshot/update the working copy                                                                                                                                                                                                                           |
+| `native_fallback`     |      `boolean`      | `false`  | when set to `true` and `jj.exe` is not available when inside a WSL2 shared Windows drive, we will fallback to the native `jj` executable to fetch data. Not all information can be displayed in this case                                                        |
+| `status_formats`      | `map[string]string` |          | a key, value map allowing to override how individual status items are displayed. For example, `"status_formats": { "Added": "Added: %d" }` will display the added count as `Added: 1` instead of `+1`. See the [Status](#status) section for available overrides |
 
 ## Template ([info][templates])
 
 :::note default template
 
-```template
- \uf1fa{{.ChangeID}}{{if .Working.Changed}} \uf044 {{ .Working.String }}{{ end }}
-```
+<Config data={{ template: " \uf1fa{{.ChangeID}}{{if .Working.Changed}} \uf044 {{ .Working.String }}{{ end }} " }} />
 
 :::
 
 ### Properties
 
-| Name                | Type     | Description                                                                                  |
-| ------------------- | -------- | -------------------------------------------------------------------------------------------- |
-| `.Working`          | `Status` | changes in the working copy (see below)                                                      |
-| `.ChangeID`         | `string` | The shortest unique prefix of the working copy change that's at least change_id_min_len long |
-| `.ClosestBookmarks` | `string` | Closest bookmark(s) on ancestors                                                             |
+| Name                | Type     | Description                                                                                                                                                                      |
+| ------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.Working`          | `Status` | changes in the working copy (see below)                                                                                                                                          |
+| `.ChangeID`         | `string` | The shortest unique prefix of the working copy change that's at least change_id_min_len long                                                                                     |
+| `.ChangeIDPrefix`   | `string` | The shortest unique prefix of the working copy change ID                                                                                                                         |
+| `.ChangeIDRest`     | `string` | The additional portion displayed after `.ChangeIDPrefix` to satisfy `change_id_min_len`; empty when the unique prefix already meets or exceeds that minimum                      |
+| `.ClosestBookmarks` | `string` | Closest bookmark(s) on ancestors                                                                                                                                                 |
+| `.AheadCount`       | `int`    | Number of changes between the working copy and the closest bookmark; fetched lazily when referenced, e.g. `{{ if gt .AheadCount 0 }}\u21e1{{ .AheadCount }}{{ end }}`            |
+| `.Desc`             | `string` | The first line of the working copy commit description                                                                                            |
+
+`.ChangeIDRest` is not the remainder of the full canonical change ID and isn't independently usable as an identifier.
 
 ### Status
 
@@ -79,4 +83,5 @@ Local changes use the following syntax:
 | `+`  | Added       |
 | `>`  | Moved       |
 
-[templates]: /docs/config-templates
+[jujutsu]: https://www.jj-vcs.dev/
+[templates]: /docs/configuration/templates

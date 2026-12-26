@@ -3,9 +3,8 @@ package segments
 import (
 	"testing"
 
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
-
 	"github.com/alecthomas/assert"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
 )
 
 func TestMojoTemplate(t *testing.T) {
@@ -75,14 +74,15 @@ func TestMojoTemplate(t *testing.T) {
 			extension:     "*.mojo",
 		}
 		env, props := getMockedLanguageEnv(params)
+		mockVersionCacheable(env, params.cmd)
 		env.On("Getenv", "PIXI_ENVIRONMENT_NAME").Return(tc.VirtualEnvName)
-		props[properties.DisplayDefault] = tc.DisplayDefault
-		props[properties.FetchVersion] = tc.FetchVersion
+		props[options.DisplayDefault] = tc.DisplayDefault
 		props[FetchVirtualEnv] = tc.FetchVirtualEnv
 		props[DisplayMode] = DisplayModeAlways
 
 		mojo := &Mojo{}
 		mojo.Init(props, env)
+		setVersionRefs(mojo, tc.FetchVersion)
 		assert.True(t, mojo.Enabled())
 		assert.Equal(t, tc.Expected, renderTemplate(env, mojo.Template(), mojo), tc.Case)
 	}

@@ -4,8 +4,8 @@ import (
 	"net"
 
 	"github.com/jandedobbeleer/oh-my-posh/src/cache"
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
 	"github.com/jandedobbeleer/oh-my-posh/src/runtime/http"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
 )
 
 type ipData struct {
@@ -17,12 +17,12 @@ type IPAPI interface {
 }
 
 type ipAPI struct {
+	url string
 	http.Request
 }
 
 func (i *ipAPI) Get() (*ipData, error) {
-	url := "https://api.ipify.org?format=json"
-	return http.Do[*ipData](&i.Request, url, nil)
+	return i.Do[*ipData](i.url+"?format=json", nil)
 }
 
 type IPify struct {
@@ -43,7 +43,7 @@ func (i *IPify) Template() string {
 func (i *IPify) Enabled() bool {
 	const key = "IP"
 
-	if ip, ok := cache.Get[string](cache.Device, key); ok {
+	if ip, ok := cache.Device.Get[string](key); ok {
 		i.IP = ip
 		return true
 	}
@@ -57,8 +57,8 @@ func (i *IPify) Enabled() bool {
 
 	i.IP = ip
 
-	duration := i.props.GetString(properties.CacheDuration, string(cache.ONEDAY))
-	cache.Set(cache.Device, key, i.IP, cache.Duration(duration))
+	duration := i.options.String(options.CacheDuration, string(cache.ONEDAY))
+	cache.Device.Set(key, i.IP, cache.Duration(duration))
 
 	return true
 }
@@ -83,10 +83,11 @@ func (i *IPify) initAPI() {
 
 	request := &http.Request{
 		Env:         i.env,
-		HTTPTimeout: i.props.GetInt(properties.HTTPTimeout, properties.DefaultHTTPTimeout),
+		HTTPTimeout: i.options.Int(options.HTTPTimeout, options.DefaultHTTPTimeout),
 	}
 
 	i.api = &ipAPI{
+		url:     i.options.String(URL, "https://api.ipify.org"),
 		Request: *request,
 	}
 }

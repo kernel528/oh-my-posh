@@ -9,7 +9,7 @@
           "background": "#0c7bbb",
           "foreground": "#ffffff",
           "leading_diamond": "\u256d\u2500\ue0b2",
-          "properties": {
+          "options": {
             "alpine": "\uf300",
             "arch": "\uf303",
             "centos": "\uf304",
@@ -42,7 +42,7 @@
           "background": "#8a62da",
           "foreground": "#ffffff",
           "powerline_symbol": "\ue0b0",
-          "properties": {
+          "options": {
             "style": "folder"
           },
           "style": "powerline",
@@ -60,10 +60,8 @@
             "{{ if gt .Ahead 0 }}#B388FF{{ end }}",
             "{{ if gt .Behind 0 }}#B388FF{{ end }}"
           ],
-          "properties": {
-            "branch_template": "{{ trunc 25 .Branch }}",
-            "fetch_status": true,
-            "fetch_upstream_icon": true
+          "options": {
+            "branch_template": "{{ trunc 25 .Branch }}"
           },
           "template": " {{ .UpstreamIcon }}{{ .HEAD }}{{if .BranchStatus }} {{ .BranchStatus }}{{ end }}{{ if .Working.Changed }} \uf044 {{ .Working.String }}{{ end }}{{ if and (.Working.Changed) (.Staging.Changed) }} |{{ end }}{{ if .Staging.Changed }} \uf046 {{ .Staging.String }}{{ end }}{{ if gt .StashCount 0 }} \ueb4b {{ .StashCount }}{{ end }} ",
           "trailing_diamond": "\ue0b4",
@@ -83,9 +81,6 @@
         },
         {
           "foreground": "#81ff91",
-          "properties": {
-            "fetch_version": true
-          },
           "style": "powerline",
           "template": "<#cc7eda> \u007C </><#7eb8da>\ue718</> {{ if .PackageManagerIcon }}{{ .PackageManagerIcon }} {{ end }}{{ .Full }}",
           "type": "node"
@@ -113,7 +108,7 @@
           "foreground": "#4b4b4b",
           "leading_diamond": "\ue0b2",
           "trailing_diamond": "\ue0b0",
-          "properties": {
+          "options": {
             "style": "austin",
             "threshold": 150
           },
@@ -125,7 +120,7 @@
           "background": "#cecece",
           "foreground": "#4b4b4b",
           "leading_diamond": "\ue0b2",
-          "properties": {
+          "options": {
             "time_format": "15:04:05"
           },
           "style": "diamond",
@@ -151,5 +146,5 @@
     }
   ],
   "final_space": true,
-  "version": 3
+  "version": 4
 }

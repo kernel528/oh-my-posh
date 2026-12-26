@@ -31,7 +31,7 @@ starting point to create your own configuration.
 {
   "$schema": "https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json",
   "final_space": true,
-  "version": 3,
+  "version": 4,
   "blocks": [
     {
       "type": "prompt",
@@ -43,7 +43,7 @@ starting point to create your own configuration.
           "powerline_symbol": "\uE0B0",
           "foreground": "#ffffff",
           "background": "#61AFEF",
-          "properties": {
+          "options": {
             "style": "folder"
           }
         }
@@ -59,7 +59,7 @@ starting point to create your own configuration.
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json
 final_space: true
-version: 3
+version: 4
 blocks:
   - type: prompt
     alignment: left
@@ -69,7 +69,7 @@ blocks:
         powerline_symbol: ""
         foreground: "#ffffff"
         background: "#61AFEF"
-        properties:
+        options:
           style: folder
 ```
 
@@ -79,7 +79,7 @@ blocks:
 ```toml
 "$schema" = "https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json"
 final_space = true
-version = 3
+version = 4
 
 [[blocks]]
 type = "prompt"
@@ -92,7 +92,7 @@ alignment = "left"
   foreground = "#ffffff"
   background = "#61AFEF"
 
-    [blocks.segments.properties]
+    [blocks.segments.options]
     style = "folder"
 ```
 
@@ -100,7 +100,7 @@ alignment = "left"
 </Tabs>
 
 With this configuration, a single powerline segment is rendered that shows the name of the folder you're currently in.
-To set this configuration in combination with a Oh My Posh [executable][releases], use the `--config` flag to
+To set this configuration in combination with an Oh My Posh [executable][releases], use the `--config` flag to
 set a path to a file containing the above code. The `--shell universal` flag is used to print the prompt without
 escape characters to see the prompt as it would be shown inside a prompt function for your shell.
 
@@ -130,26 +130,29 @@ For example, the following is a valid `--config` flag:
 | --------------------------- | ---------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `final_space`               | `boolean`        |         | when true adds a space at the end of the prompt                                                                                                                                                                                                                              |
 | `pwd`                       | `string`         |         | notify terminal of current working directory, values can be `osc99`, `osc7` or `osc51` depending on your terminal. Supports [templates][templates]                                                                                                                           |
+| `cursor_style`              | `string`         |         | set the cursor's shape/blink state at the start of the prompt using a DECSCUSR sequence, values can be `blinking_block`, `steady_block`, `blinking_underline`, `steady_underline`, `blinking_bar`, `steady_bar`, `default_steady` or `default_blinking` (the latter two only reset shape/blink, leaving terminal-specific cursors like Windows Terminal's vintage, double underscore or empty box shapes as configured in the terminal profile). Supports [templates][templates], e.g. to vary by `.Env.POSH_VI_MODE` (set by the [`vimode`][vimode] segment's shell hooks) |
 | `terminal_background`       | `string`         |         | [color][colors] - terminal background color, set to your terminal's background color when you notice black elements in Windows Terminal or the Visual Studio Code integrated terminal                                                                                        |
 | `accent_color`              | `string`         |         | [color][colors] - accent color, used as a fallback when the `accent` [color][accent] is not supported                                                                                                                                                                        |
 | `var`                       | `map[string]any` |         | config variables to use in [templates][templates]. Can be any value                                                                                                                                                                                                          |
-| `shell_integration`         | `boolean`        | `false` | enable shell integration using FinalTerm's OSC sequences. Works in bash, cmd (Clink v1.14.25+), fish, powershell and zsh                                                                                                                                                     |
-| `enable_cursor_positioning` | `boolean`        | `false` | enable fetching the cursor position in bash and zsh to allow automatic hiding of leading newlines when at the top of the shell                                                                                                                                               |
+| `shell_integration`         | `boolean`        | `false` | enable shell integration using FinalTerm's OSC sequences. Works in bash, cmd (Clink v1.14.25+), fish, powershell and zsh. The `FTCS_COMMAND_EXECUTED` mark carries the command line as kitty's `cmdline_url=` parameter                                                      |
+| `enable_cursor_positioning` | `boolean`        | `false` | enable fetching the cursor position in bash, zsh, and fish to allow automatic hiding of leading newlines when at the top of the shell                                                                                                                                        |
 | `patch_pwsh_bleed`          | `boolean`        | `false` | patch a PowerShell bug where the background colors bleed into the next line at the end of the buffer (can be removed when [this][pwsh-bleed] is merged)                                                                                                                      |
 | `upgrade`                   | `Upgrade`        |         | enable auto upgrade or the upgrade notice. See [Upgrade]                                                                                                                                                                                                                     |
 | `iterm_features`            | `[]string`       | `false` | enable iTerm2 specific features:<ul><li>`prompt_mark`: add the `iterm2_prompt_mark` [function][iterm2-si] for supported shells</li><li>`current_dir`: expose the current directory for iTerm2</li><li>`remote_host`: expose the current remote and user for iTerm2</li></ul> |
+| `terminal_features`         | TerminalFeatures |         | map terminal features to the terminals supporting them. See [Terminal features](#terminal-features)                                                                                                                                                                          |
 | `maps`                      | [`Maps`](#maps)  |         | a list of custom text mappings                                                                                                                                                                                                                                               |
-| `async`                     | `boolean`        | `false` | load the prompt async. Will either load the standard prompt, or allow you to start typing right away. Supperted for `pwsh`, `powershell`, `zsh`, `bash` and `fish`                                                                                                           |
-| `version`                   | `int`            | `3`     | the config version, currently at `3`                                                                                                                                                                                                                                         |
+| `async`                     | `boolean`        | `false` | load the prompt async. Will either load the standard prompt, or allow you to start typing right away. Supported for `pwsh`, `powershell`, `zsh`, `bash` and `fish`                                                                                                           |
+| `version`                   | `int`            | `4`     | the config version, currently at `4`                                                                                                                                                                                                                                         |
 | `extends`                   | `string`         |         | the configuration to [extend] from                                                                                                                                                                                                                                           |
+| `streaming`                 | `int`            |         | enable streaming mode with a timeout in milliseconds for pending segments. See [streaming]                                                                                                                                                                                   |
 
 ### Maps
 
-| Name         | Type     | Description                              |
-| ------------ | -------- | ---------------------------------------- |
-| `user_name`  | `object` | text replacement mapping for user names  |
-| `host_name`  | `object` | text replacement mapping for host names  |
-| `shell_name` | `object` | text replacement mapping for shell names |
+| Name         | Type     | Description                                                                           |
+| ------------ | -------- | ------------------------------------------------------------------------------------- |
+| `user_name`  | `object` | text replacement mapping for user names                                               |
+| `host_name`  | `object` | text replacement mapping for host names                                               |
+| `shell_name` | `object` | text replacement mapping for shell names. This modifies the `.Shell` global property. |
 
 import Config from "@site/src/components/Config.js";
 
@@ -158,12 +161,31 @@ import Config from "@site/src/components/Config.js";
     maps: {
       user_name: {
         jan: "🚀",
-        root: "⚡",
+        root: "⚡"
       },
       host_name: {
-        laptop123: "work",
-      },
-    },
+        laptop123: "work"
+      }
+    }
+  }}
+/>
+
+### Terminal features
+
+Some escape sequences only work in terminals that support them. The `terminal_features` setting maps such a
+feature to the terminal programs supporting it. Values are matched case-insensitively against the `TERM_PROGRAM`
+environment variable (Windows Terminal is detected via `WT_SESSION`). Progress sequences are used by the
+`upgrade` and `font install` commands.
+
+| Name       | Type       | Default              | Description                                     |
+| ---------- | ---------- | -------------------- | ----------------------------------------------- |
+| `progress` | `[]string` | `[Windows Terminal]` | terminals supporting OSC 9;4 progress sequences |
+
+<Config
+  data={{
+    terminal_features: {
+      progress: ["Windows Terminal", "ghostty"]
+    }
   }}
 />
 
@@ -233,7 +255,9 @@ Converters won't catch this change, so you will need to adjust manually.
 [colors]: /docs/configuration/colors
 [accent]: /docs/configuration/colors#standard-colors
 [templates]: /docs/configuration/templates#config-variables
+[vimode]: /docs/segments/system/vimode
 [pwsh-bleed]: https://github.com/PowerShell/PowerShell/pull/19019
 [iterm2-si]: https://iterm2.com/documentation-shell-integration.html
 [Upgrade]: /docs/installation/upgrade
 [extend]: /docs/configuration/general#extends
+[streaming]: /docs/configuration/streaming

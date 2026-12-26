@@ -5,8 +5,8 @@ import (
 	"os"
 	"sync"
 	"time"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/jandedobbeleer/oh-my-posh/src/log"
 )
 
@@ -16,6 +16,7 @@ var (
 	sessionID  string
 	newSession bool
 	persist    bool
+	noSession  bool
 	once       sync.Once
 )
 
@@ -29,14 +30,24 @@ var Persist Option = func() {
 	persist = true
 }
 
+var NoSession Option = func() {
+	log.Debug("disable session cache")
+	noSession = true
+}
+
 func Init(shell string, options ...Option) {
 	for _, opt := range options {
 		opt()
 	}
 
+	Device.init(DeviceStore, persist)
+
+	if noSession {
+		return
+	}
+
 	sessionFileName := fmt.Sprintf("%s.%s.%s", shell, SessionID(), DeviceStore)
 	Session.init(sessionFileName, persist)
-	Device.init(DeviceStore, persist)
 }
 
 func SessionID() string {
@@ -44,13 +55,13 @@ func SessionID() string {
 
 	once.Do(func() {
 		if newSession {
-			sessionID = uuid.NewString()
+			sessionID = newSessionID()
 			return
 		}
 
 		sessionID = os.Getenv("POSH_SESSION_ID")
 		if sessionID == "" {
-			sessionID = uuid.NewString()
+			sessionID = newSessionID()
 		}
 	})
 
@@ -60,4 +71,8 @@ func SessionID() string {
 func Close() {
 	Session.close()
 	Device.close()
+}
+
+func newSessionID() string {
+	return uuid.NewV4().String()
 }

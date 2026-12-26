@@ -5,9 +5,10 @@ import (
 	"testing"
 
 	"github.com/alecthomas/assert"
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
 	"github.com/jandedobbeleer/oh-my-posh/src/runtime"
 	"github.com/jandedobbeleer/oh-my-posh/src/runtime/mock"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
+	"github.com/jandedobbeleer/oh-my-posh/src/template"
 )
 
 func TestSetDir(t *testing.T) {
@@ -40,7 +41,7 @@ func TestSetDir(t *testing.T) {
 		env.On("Home").Return(home)
 
 		sl := &Sapling{}
-		sl.Init(properties.Map{}, env)
+		sl.Init(options.Map{}, env)
 
 		sl.setDir(tc.Path)
 		assert.Equal(t, tc.Expected, sl.Dir, tc.Case)
@@ -91,11 +92,9 @@ func TestSetCommitContext(t *testing.T) {
 		env.On("RunCommand", "sl", []string{"log", "--limit", "1", "--template", SLCOMMITTEMPLATE}).Return(tc.Output, tc.Error)
 
 		sl := &Sapling{
-			Scm: Scm{
-				command: SAPLINGCOMMAND,
-			},
+			command: SAPLINGCOMMAND,
 		}
-		sl.Init(properties.Map{}, env)
+		sl.Init(options.Map{}, env)
 
 		sl.setCommitContext()
 
@@ -146,7 +145,7 @@ func TestShouldDisplay(t *testing.T) {
 		}
 
 		sl := &Sapling{}
-		sl.Init(&properties.Map{}, env)
+		sl.Init(&options.Map{}, env)
 
 		got := sl.shouldDisplay()
 		assert.Equal(t, tc.Expected, got, tc.Case)
@@ -211,19 +210,19 @@ func TestSetHeadContext(t *testing.T) {
 		env.On("RunCommand", "sl", []string{"log", "--limit", "1", "--template", SLCOMMITTEMPLATE}).Return(output, nil)
 		env.On("RunCommand", "sl", []string{"status"}).Return(tc.Output, nil)
 
-		props := &properties.Map{
-			FetchStatus: tc.FetchStatus,
-		}
-
 		sl := &Sapling{
-			Scm: Scm{
-				command: SAPLINGCOMMAND,
-			},
+			command: SAPLINGCOMMAND,
 		}
-		sl.Init(props, env)
+		sl.Init(options.Map{}, env)
+
+		// the status probe is derived from template references now: a config
+		// that renders .Working fetches, one that does not skips the scan
+		if tc.FetchStatus {
+			sl.SetReferencedFields(template.RefSet{Fields: saplingStatusFields, Analyzable: true})
+		}
 
 		sl.setHeadContext()
-		got := sl.Working.String()
+		got := sl.Working.String().String()
 		assert.Equal(t, tc.Expected, got, tc.Case)
 	}
 }

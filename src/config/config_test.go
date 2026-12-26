@@ -96,9 +96,7 @@ func TestGetPalette(t *testing.T) {
 		env.On("Shell").Return("bash")
 
 		template.Cache = &cache.Template{
-			SimpleTemplate: cache.SimpleTemplate{
-				Shell: "bash",
-			},
+			Shell: "bash",
 		}
 		template.Init(env, nil, nil)
 
@@ -111,6 +109,225 @@ func TestGetPalette(t *testing.T) {
 		assert.Equal(t, tc.ExpectedPalette, got, tc.Case)
 	}
 }
+func TestFeaturesShellIntegration(t *testing.T) {
+	cases := []struct {
+		Case             string
+		Shell            string
+		ShellIntegration bool
+		ExpectedFeats    shell.Features
+	}{
+		{
+			Case:             "pwsh with shell integration enables FTCSMarks and KeyHandlers",
+			Shell:            shell.PWSH,
+			ShellIntegration: true,
+			ExpectedFeats:    shell.FTCSMarks | shell.KeyHandlers,
+		},
+		{
+			Case:             "bash with shell integration enables FTCSMarks only",
+			Shell:            shell.BASH,
+			ShellIntegration: true,
+			ExpectedFeats:    shell.FTCSMarks,
+		},
+		{
+			Case:             "zsh with shell integration enables FTCSMarks only",
+			Shell:            shell.ZSH,
+			ShellIntegration: true,
+			ExpectedFeats:    shell.FTCSMarks,
+		},
+		{
+			Case:             "pwsh without shell integration enables nothing",
+			Shell:            shell.PWSH,
+			ShellIntegration: false,
+			ExpectedFeats:    0,
+		},
+	}
+
+	for _, tc := range cases {
+		env := &mock.Environment{}
+		env.On("Shell").Return(tc.Shell)
+		env.On("Getenv", "POSH_STREAMING").Return("")
+
+		template.Cache = &cache.Template{
+			Shell: tc.Shell,
+		}
+		template.Init(env, nil, nil)
+
+		cfg := &Config{
+			ShellIntegration: tc.ShellIntegration,
+			Upgrade:          &upgrade.Config{},
+		}
+
+		got := cfg.Features(env)
+		assert.Equal(t, tc.ExpectedFeats, got, tc.Case)
+	}
+}
+
+func TestFeaturesStreaming(t *testing.T) {
+	cases := []struct {
+		Case          string
+		StreamingEnv  string
+		Streaming     int
+		ExpectedFeats shell.Features
+	}{
+		{
+			Case:          "streaming enabled",
+			Streaming:     100,
+			ExpectedFeats: shell.Streaming | shell.KeyHandlers,
+		},
+		{
+			Case:          "streaming enabled through the environment",
+			StreamingEnv:  "100",
+			ExpectedFeats: shell.Streaming | shell.KeyHandlers,
+		},
+		{
+			Case:          "config value wins over the environment",
+			Streaming:     100,
+			StreamingEnv:  "250",
+			ExpectedFeats: shell.Streaming | shell.KeyHandlers,
+		},
+		{
+			Case:          "streaming not configured",
+			ExpectedFeats: 0,
+		},
+		{
+			Case:          "invalid environment value",
+			StreamingEnv:  "enabled",
+			ExpectedFeats: 0,
+		},
+	}
+
+	for _, tc := range cases {
+		env := &mock.Environment{}
+		env.On("Shell").Return(shell.PWSH)
+		env.On("Getenv", "POSH_STREAMING").Return(tc.StreamingEnv)
+
+		cfg := &Config{
+			Streaming: tc.Streaming,
+			Upgrade:   &upgrade.Config{},
+		}
+
+		got := cfg.Features(env)
+		assert.Equal(t, tc.ExpectedFeats, got, tc.Case)
+	}
+}
+
+func TestStreamingTimeout(t *testing.T) {
+	cases := []struct {
+		Case         string
+		StreamingEnv string
+		Streaming    int
+		Expected     int
+	}{
+		{Case: "configured", Streaming: 100, Expected: 100},
+		{Case: "environment", StreamingEnv: "250", Expected: 250},
+		{Case: "config wins", Streaming: 100, StreamingEnv: "250", Expected: 100},
+		{Case: "unset", Expected: 0},
+		{Case: "zero", StreamingEnv: "0", Expected: 0},
+		{Case: "negative", StreamingEnv: "-10", Expected: 0},
+		{Case: "invalid", StreamingEnv: "fast", Expected: 0},
+	}
+
+	for _, tc := range cases {
+		env := &mock.Environment{}
+		env.On("Getenv", "POSH_STREAMING").Return(tc.StreamingEnv)
+
+		cfg := &Config{Streaming: tc.Streaming}
+
+		assert.Equal(t, tc.Expected, cfg.StreamingTimeout(env), tc.Case)
+	}
+}
+
+func TestFeaturesTransientRightPrompt(t *testing.T) {
+	cases := []struct {
+		Case          string
+		RightTemplate string
+		ExpectedFeats shell.Features
+	}{
+		{
+			Case:          "transient prompt without right template",
+			ExpectedFeats: shell.Transient | shell.KeyHandlers,
+		},
+		{
+			Case:          "transient prompt with right template",
+			RightTemplate: "R>",
+			ExpectedFeats: shell.Transient | shell.TransientRPrompt | shell.KeyHandlers,
+		},
+	}
+
+	for _, tc := range cases {
+		env := &mock.Environment{}
+		env.On("Shell").Return(shell.FISH)
+		env.On("Getenv", "POSH_STREAMING").Return("")
+
+		cfg := &Config{
+			TransientPrompt: &Segment{RightTemplate: tc.RightTemplate},
+			Upgrade:         &upgrade.Config{},
+		}
+
+		got := cfg.Features(env)
+		assert.Equal(t, tc.ExpectedFeats, got, tc.Case)
+	}
+}
+
+func TestFeaturesVIMode(t *testing.T) {
+	cases := []struct {
+		Case          string
+		Shell         string
+		ExpectedFeats shell.Features
+	}{
+		{
+			Case:          "zsh enables vi mode tracking",
+			Shell:         shell.ZSH,
+			ExpectedFeats: shell.VIMode,
+		},
+		{
+			Case:          "pwsh enables vi mode tracking",
+			Shell:         shell.PWSH,
+			ExpectedFeats: shell.VIMode,
+		},
+		{
+			Case:          "fish enables vi mode tracking",
+			Shell:         shell.FISH,
+			ExpectedFeats: shell.VIMode,
+		},
+		{
+			Case:          "nu enables vi mode tracking",
+			Shell:         shell.NU,
+			ExpectedFeats: shell.VIMode,
+		},
+		{
+			Case:          "bash does not enable vi mode tracking",
+			Shell:         shell.BASH,
+			ExpectedFeats: 0,
+		},
+	}
+
+	for _, tc := range cases {
+		env := &mock.Environment{}
+		env.On("Shell").Return(tc.Shell)
+		env.On("Getenv", "POSH_STREAMING").Return("")
+
+		template.Cache = &cache.Template{
+			Shell: tc.Shell,
+		}
+		template.Init(env, nil, nil)
+
+		cfg := &Config{
+			Upgrade: &upgrade.Config{},
+			Blocks: []*Block{
+				{
+					Segments: []*Segment{
+						{Type: VIMODE},
+					},
+				},
+			},
+		}
+
+		got := cfg.Features(env)
+		assert.Equal(t, tc.ExpectedFeats, got, tc.Case)
+	}
+}
+
 func TestUpgradeFeatures(t *testing.T) {
 	cases := []struct {
 		Case                  string
@@ -158,15 +375,15 @@ func TestUpgradeFeatures(t *testing.T) {
 
 	for _, tc := range cases {
 		if tc.UpgradeCacheKeyExists {
-			cache.Set(cache.Device, upgrade.CACHEKEY, "", cache.INFINITE)
+			cache.Device.Set(upgrade.CACHEKEY, "", cache.INFINITE)
 		}
 
 		if tc.AutoUpgradeKey {
-			cache.Set(cache.Device, AUTOUPGRADE, true, cache.INFINITE)
+			cache.Device.Set(AUTOUPGRADE, true, cache.INFINITE)
 		}
 
 		if tc.NoticeKey {
-			cache.Set(cache.Device, UPGRADENOTICE, true, cache.INFINITE)
+			cache.Device.Set(UPGRADENOTICE, true, cache.INFINITE)
 		}
 
 		cfg := &Config{
@@ -180,6 +397,6 @@ func TestUpgradeFeatures(t *testing.T) {
 		got := cfg.upgradeFeatures()
 		assert.Equal(t, tc.ExpectedFeats, got, tc.Case)
 
-		cache.DeleteAll(cache.Device)
+		cache.Device.DeleteAll()
 	}
 }

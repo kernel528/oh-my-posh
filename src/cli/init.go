@@ -7,14 +7,16 @@ import (
 	"strings"
 
 	"github.com/jandedobbeleer/oh-my-posh/src/cache"
+	"github.com/jandedobbeleer/oh-my-posh/src/cli/dsc"
+	"github.com/jandedobbeleer/oh-my-posh/src/cmdflag"
+	"github.com/jandedobbeleer/oh-my-posh/src/cmdtree"
 	"github.com/jandedobbeleer/oh-my-posh/src/config"
 	"github.com/jandedobbeleer/oh-my-posh/src/log"
+	"github.com/jandedobbeleer/oh-my-posh/src/prompt"
 	"github.com/jandedobbeleer/oh-my-posh/src/runtime"
 	"github.com/jandedobbeleer/oh-my-posh/src/runtime/path"
 	"github.com/jandedobbeleer/oh-my-posh/src/shell"
 	"github.com/jandedobbeleer/oh-my-posh/src/template"
-	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 )
 
 var (
@@ -32,6 +34,7 @@ var (
 		"nu",
 		"elvish",
 		"xonsh",
+		"yash",
 	}
 
 	initCmd = createInitCmd()
@@ -41,16 +44,16 @@ func init() {
 	RootCmd.AddCommand(initCmd)
 }
 
-func createInitCmd() *cobra.Command {
-	initCmd := &cobra.Command{
-		Use:   "init [bash|zsh|fish|powershell|pwsh|cmd|nu|elvish|xonsh]",
+func createInitCmd() *cmdtree.Command {
+	initCmd := &cmdtree.Command{
+		Use:   "init [bash|zsh|fish|powershell|pwsh|cmd|nu|elvish|xonsh|yash]",
 		Short: "Initialize your shell and config",
 		Long: `Initialize your shell and config.
 
-See the documentation to initialize your shell: https://ohmyposh.dev/docs/installation/prompt.`,
+See the documentation to initialize your shell: https://ohmyposh.dev/docs/installation/shell.`,
 		ValidArgs: supportedShells,
 		Args:      NoArgsOrOneValidArg,
-		Run: func(cmd *cobra.Command, args []string) {
+		Run: func(cmd *cmdtree.Command, args []string) {
 			if len(args) == 0 {
 				_ = cmd.Help()
 				return
@@ -61,7 +64,7 @@ See the documentation to initialize your shell: https://ohmyposh.dev/docs/instal
 	}
 
 	initCmd.Flags().BoolVarP(&printOutput, "print", "p", false, "print the init script")
-	initCmd.Flags().BoolVarP(&strict, "strict", "s", false, "run in strict mode")
+	initCmd.Flags().BoolVarP(&strict, "strict", "s", false, "resolve the executable through PATH")
 	initCmd.Flags().BoolVar(&debug, "debug", false, "enable/disable debug mode")
 	initCmd.Flags().BoolVar(&eval, "eval", false, "output the full init script for eval")
 
@@ -86,7 +89,7 @@ func runInit(sh, command string) {
 
 	initCache(sh)
 
-	cfg := config.Load(configFlag, false)
+	cfg := config.Load(configFlag)
 
 	flags := &runtime.Flags{
 		Shell:      sh,
@@ -115,18 +118,22 @@ func runInit(sh, command string) {
 
 	feats := cfg.Features(env)
 
+	secondary := initSecondaryPrompt(cfg, env)
+
 	var output string
 
 	switch {
-	case printOutput, debug:
-		output = shell.PrintInit(env, feats, &startTime)
+	case debug:
+		output = shell.Debug(env, feats, secondary, &startTime)
+	case printOutput:
+		output = shell.Script(env, feats, secondary)
 	default:
-		output = shell.Init(env, feats)
+		output = shell.Init(env, feats, secondary)
 	}
 
-	shellDSC := shell.DSC()
+	shellDSC := dsc.ShellDSC()
 	shellDSC.Load()
-	shellDSC.Add(&shell.Shell{
+	shellDSC.Add(&dsc.Shell{
 		Command: command,
 		Name:    sh,
 	})
@@ -139,7 +146,35 @@ func runInit(sh, command string) {
 	fmt.Print(output)
 }
 
-func getFullCommand(cmd *cobra.Command, args []string) string {
+func initSecondaryPrompt(cfg *config.Config, env runtime.Environment) shell.SecondaryPrompt {
+	sh := env.Flags().Shell
+	switch sh {
+	case shell.PWSH, shell.BASH, shell.ZSH, shell.NU, shell.YASH:
+	default:
+		return shell.SecondaryPrompt{}
+	}
+
+	if !debug && !printOutput && eval && sh == shell.PWSH {
+		return shell.SecondaryPrompt{}
+	}
+
+	flags := env.Flags()
+	originalEval, originalEscape := flags.Eval, flags.Escape
+	defer func() {
+		flags.Eval, flags.Escape = originalEval, originalEscape
+	}()
+	flags.Eval, flags.Escape = false, true
+
+	engine := prompt.NewWithConfig(cfg, env)
+	secondary := shell.SecondaryPrompt{Text: engine.ExtraPrompt(prompt.Secondary)}
+	if cfg.SecondaryPrompt != nil {
+		secondary.KeepPrompt = cfg.SecondaryPrompt.MultilineKeepPrompt
+	}
+
+	return secondary
+}
+
+func getFullCommand(cmd *cmdtree.Command, args []string) string {
 	// Start with the command path
 	cmdPath := cmd.CommandPath()
 
@@ -149,7 +184,7 @@ func getFullCommand(cmd *cobra.Command, args []string) string {
 	}
 
 	// Add flags that were actually set
-	cmd.Flags().VisitAll(func(flag *pflag.Flag) {
+	cmd.Flags().VisitAll(func(flag *cmdflag.Flag) {
 		if !flag.Changed {
 			return
 		}

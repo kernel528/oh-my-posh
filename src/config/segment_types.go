@@ -1,12 +1,9 @@
 package config
 
 import (
-	"encoding/gob"
-	"errors"
-
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
 	"github.com/jandedobbeleer/oh-my-posh/src/runtime"
-	"github.com/jandedobbeleer/oh-my-posh/src/segments"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
+	"github.com/jandedobbeleer/oh-my-posh/src/template"
 )
 
 // SegmentType the type of segment, for more information, see the constants
@@ -15,133 +12,18 @@ type SegmentType string
 // SegmentWriter is the interface used to define what and if to write to the prompt
 type SegmentWriter interface {
 	Enabled() bool
+	// Activation declares the cheap preconditions under which the writer can
+	// possibly be enabled; the engine skips Enabled() entirely when none of
+	// them holds (see runtime.Activation for the contract). Called after
+	// Init(), so implementations may consult their options. segments.Base
+	// provides the default (Always) implementation.
+	Activation() runtime.Activation
 	Template() string
 	SetText(text string)
 	SetIndex(index int)
-	Text() string
-	Init(props properties.Properties, env runtime.Environment)
+	Text() template.Markup
+	Init(props options.Provider, env runtime.Environment)
 	CacheKey() (string, bool)
-}
-
-func init() {
-	gob.Register(&segments.Angular{})
-	gob.Register(&segments.Version{})
-	gob.Register(&segments.Argocd{})
-	gob.Register(&segments.Aurelia{})
-	gob.Register(&segments.Aws{})
-	gob.Register(&segments.Az{})
-	gob.Register(&segments.Azd{})
-	gob.Register(&segments.AzFunc{})
-	gob.Register(&segments.Battery{})
-	gob.Register(&segments.Bazel{})
-	gob.Register(&segments.Brewfather{})
-	gob.Register(&segments.Buf{})
-	gob.Register(&segments.Bun{})
-	gob.Register(&segments.CarbonIntensity{})
-	gob.Register(&segments.Cds{})
-	gob.Register(&segments.Cf{})
-	gob.Register(&segments.CfTarget{})
-	gob.Register(&segments.Cmake{})
-	gob.Register(&segments.Cmd{})
-	gob.Register(&segments.Connection{})
-	gob.Register(&segments.Crystal{})
-	gob.Register(&segments.Dart{})
-	gob.Register(&segments.Deno{})
-	gob.Register(&segments.Docker{})
-	gob.Register(&segments.Dotnet{})
-	gob.Register(&segments.Elixir{})
-	gob.Register(&segments.Executiontime{})
-	gob.Register(&segments.Status{})
-	gob.Register(&segments.Firebase{})
-	gob.Register(&segments.Flutter{})
-	gob.Register(&segments.Fortran{})
-	gob.Register(&segments.Fossil{})
-	gob.Register(&segments.FossilStatus{})
-	gob.Register(&segments.Gcp{})
-	gob.Register(&segments.Git{})
-	gob.Register(&segments.GitStatus{})
-	gob.Register(&segments.Rebase{})
-	gob.Register(&segments.User{})
-	gob.Register(&segments.Commit{})
-	gob.Register(&segments.GitVersion{})
-	gob.Register(&segments.Golang{})
-	gob.Register(&segments.Haskell{})
-	gob.Register(&segments.Helm{})
-	gob.Register(&segments.IPify{})
-	gob.Register(&segments.Java{})
-	gob.Register(&segments.HTTP{})
-	gob.Register(&segments.Jujutsu{})
-	gob.Register(&segments.JujutsuStatus{})
-	gob.Register(&segments.Julia{})
-	gob.Register(&segments.Kotlin{})
-	gob.Register(&segments.Kubectl{})
-	gob.Register(&segments.LastFM{})
-	gob.Register(&segments.Lua{})
-	gob.Register(&segments.Mercurial{})
-	gob.Register(&segments.MercurialStatus{})
-	gob.Register(&segments.Mojo{})
-	gob.Register(&segments.Mvn{})
-	gob.Register(&segments.Nba{})
-	gob.Register(&segments.Nbgv{})
-	gob.Register(&segments.Nightscout{})
-	gob.Register(&segments.NixShell{})
-	gob.Register(&segments.Nim{})
-	gob.Register(&segments.Node{})
-	gob.Register(&segments.Npm{})
-	gob.Register(&segments.Nx{})
-	gob.Register(&segments.OCaml{})
-	gob.Register(&segments.Os{})
-	gob.Register(&segments.Owm{})
-	gob.Register(&segments.Path{})
-	gob.Register(&segments.Folders{})
-	gob.Register(&segments.Perl{})
-	gob.Register(&segments.Php{})
-	gob.Register(&segments.Plastic{})
-	gob.Register(&segments.PlasticStatus{})
-	gob.Register(&segments.Pnpm{})
-	gob.Register(&segments.Project{})
-	gob.Register(&segments.Pulumi{})
-	gob.Register(&segments.Python{})
-	gob.Register(&segments.Quasar{})
-	gob.Register(&segments.Package{})
-	gob.Register(&segments.R{})
-	gob.Register(&segments.React{})
-	gob.Register(&segments.Root{})
-	gob.Register(&segments.Ruby{})
-	gob.Register(&segments.Rust{})
-	gob.Register(&segments.Sapling{})
-	gob.Register(&segments.SaplingStatus{})
-	gob.Register(&segments.Session{})
-	gob.Register(&segments.Shell{})
-	gob.Register(&segments.Sitecore{})
-	gob.Register(&segments.Spotify{})
-	gob.Register(&segments.Status{})
-	gob.Register(&segments.Strava{})
-	gob.Register(&segments.Svelte{})
-	gob.Register(&segments.Svn{})
-	gob.Register(&segments.SvnStatus{})
-	gob.Register(&segments.Swift{})
-	gob.Register(&segments.SystemInfo{})
-	gob.Register(&segments.TalosCTL{})
-	gob.Register(&segments.Tauri{})
-	gob.Register(&segments.Terraform{})
-	gob.Register(&segments.Text{})
-	gob.Register(&segments.Time{})
-	gob.Register(&segments.UI5Tooling{})
-	gob.Register(&segments.Umbraco{})
-	gob.Register(&segments.Unity{})
-	gob.Register(&segments.Upgrade{})
-	gob.Register(&segments.UpgradeCache{})
-	gob.Register(&segments.V{})
-	gob.Register(&segments.Vala{})
-	gob.Register(&segments.Wakatime{})
-	gob.Register(&segments.WindowsRegistry{})
-	gob.Register(&segments.Withings{})
-	gob.Register(&segments.XMake{})
-	gob.Register(&segments.Yarn{})
-	gob.Register(&segments.Ytm{})
-	gob.Register(&segments.Zig{})
-	gob.Register(&segments.Segment{})
 }
 
 const (
@@ -155,8 +37,12 @@ const (
 	Diamond SegmentStyle = "diamond"
 	// ANGULAR writes which angular cli version us currently active
 	ANGULAR SegmentType = "angular"
+	// ANTIGRAVITY writes Antigravity CLI session information
+	ANTIGRAVITY SegmentType = "antigravity"
 	// ARGOCD writes the current argocd context
 	ARGOCD SegmentType = "argocd"
+	// ASPIRE writes the Aspire apphost status
+	ASPIRE SegmentType = "aspire"
 	// AURELIA writes which aurelia version is currently referenced in package.json
 	AURELIA SegmentType = "aurelia"
 	// AWS writes the active aws context
@@ -185,12 +71,18 @@ const (
 	CF SegmentType = "cf"
 	// Cloud Foundry logged in target
 	CFTARGET SegmentType = "cftarget"
+	// CLAUDE writes Claude Code session information
+	CLAUDE SegmentType = "claude"
+	// CLOJURE writes the active clojure version
+	CLOJURE SegmentType = "clojure"
 	// CMAKE writes the active cmake version
 	CMAKE SegmentType = "cmake"
-	// CMD writes the output of a shell command
-	CMD SegmentType = "command"
 	// CONNECTION writes a connection's information
 	CONNECTION SegmentType = "connection"
+	// COPILOT writes GitHub Copilot usage statistics
+	COPILOT SegmentType = "copilot"
+	// COPILOTCLI writes GitHub Copilot CLI session information
+	COPILOTCLI SegmentType = "copilot_cli"
 	// CRYSTAL writes the active crystal version
 	CRYSTAL SegmentType = "crystal"
 	// DART writes the active dart version
@@ -201,6 +93,8 @@ const (
 	DOCKER SegmentType = "docker"
 	// DOTNET writes which dotnet version is currently active
 	DOTNET SegmentType = "dotnet"
+	// DVC writes the dvc status
+	DVC SegmentType = "dvc"
 	// ELIXIR writes the elixir version
 	ELIXIR SegmentType = "elixir"
 	// EXECUTIONTIME writes the execution time of the last run command
@@ -223,6 +117,10 @@ const (
 	GITVERSION SegmentType = "gitversion"
 	// GOLANG writes which go version is currently active
 	GOLANG SegmentType = "go"
+	// GPGAGENT shows the gpg-agent state, its unlocked keys and the git signing setup
+	GPGAGENT SegmentType = "gpgagent"
+	// GRADLE writes the active gradle version
+	GRADLE SegmentType = "gradle"
 	// HASKELL segment
 	HASKELL SegmentType = "haskell"
 	// HELM segment
@@ -241,6 +139,8 @@ const (
 	KOTLIN SegmentType = "kotlin"
 	// KUBECTL writes the Kubernetes context we're currently in
 	KUBECTL SegmentType = "kubectl"
+	// LANGUAGE writes the version of a user-configured language/tool, detected via custom tools
+	LANGUAGE SegmentType = "language"
 	// LASTFM writes the lastfm status
 	LASTFM SegmentType = "lastfm"
 	// LUA writes the active lua version
@@ -269,12 +169,16 @@ const (
 	NX SegmentType = "nx"
 	// OCAML writes the active Ocaml version
 	OCAML SegmentType = "ocaml"
+	// ORTHODOXCAL displays Orthodox fasting and feast information
+	ORTHODOXCAL SegmentType = "orthodoxcal"
 	// OS write os specific icon
 	OS SegmentType = "os"
 	// OWM writes the weather coming from openweatherdata
 	OWM SegmentType = "owm"
 	// PATH represents the current path segment
 	PATH SegmentType = "path"
+	// PEAR writes the currently playing song in Pear Desktop
+	PEAR SegmentType = "pear"
 	// PERL writes which perl version is currently active
 	PERL SegmentType = "perl"
 	// PHP writes which php version is currently active
@@ -293,6 +197,8 @@ const (
 	QUASAR SegmentType = "quasar"
 	// R version
 	R SegmentType = "r"
+	// RAMADAN displays Sehar and Iftar prayer times during Ramadan
+	RAMADAN SegmentType = "ramadan"
 	// REACT writes the current react version
 	REACT SegmentType = "react"
 	// ROOT writes root symbol
@@ -311,6 +217,8 @@ const (
 	SITECORE SegmentType = "sitecore"
 	// SPOTIFY writes the SPOTIFY status for Mac
 	SPOTIFY SegmentType = "spotify"
+	// SSHAGENT shows the ssh-agent state and its loaded keys
+	SSHAGENT SegmentType = "sshagent"
 	// STATUS writes the last know command status
 	STATUS SegmentType = "status"
 	// STRAVA is a sports activity tracker
@@ -325,6 +233,8 @@ const (
 	SYSTEMINFO SegmentType = "sysinfo"
 	// TALOSCTL writes the talosctl context
 	TALOSCTL SegmentType = "talosctl"
+	// TASKWARRIOR writes Taskwarrior task counts and context
+	TASKWARRIOR SegmentType = "taskwarrior"
 	// Tauri Segment
 	TAURI SegmentType = "tauri"
 	// TERRAFORM writes the terraform workspace we're currently in
@@ -333,20 +243,32 @@ const (
 	TEXT SegmentType = "text"
 	// TIME writes the current timestamp
 	TIME SegmentType = "time"
+	// TIMEWARRIOR writes Timewarrior tracking status, tags and annotation
+	TIMEWARRIOR SegmentType = "timewarrior"
+	// TODOIST segment
+	TODOIST SegmentType = "todoist"
 	// UI5 Tooling segment
 	UI5TOOLING SegmentType = "ui5tooling"
 	// UMBRACO writes the Umbraco version if Umbraco is present
 	UMBRACO SegmentType = "umbraco"
+	// UNO writes the Uno.Sdk version from global.json
+	UNO SegmentType = "uno"
 	// UNITY writes which Unity version is currently active
 	UNITY SegmentType = "unity"
+	// UNREAL writes the Unreal Engine version of the current project
+	UNREAL SegmentType = "unreal"
 	// UPGRADE lets you know if you can upgrade Oh My Posh
 	UPGRADE SegmentType = "upgrade"
 	// V writes the active vlang version
 	V SegmentType = "v"
 	// VALA writes the active vala version
 	VALA SegmentType = "vala"
+	// VIMODE writes the active Vi mode (insert/normal/visual)
+	VIMODE SegmentType = "vimode"
 	// WAKATIME writes tracked time spend in dev editors
 	WAKATIME SegmentType = "wakatime"
+	// WINGET writes the number of available WinGet package updates
+	WINGET SegmentType = "winget"
 	// WINREG queries the Windows registry.
 	WINREG SegmentType = "winreg"
 	// WITHINGS queries the Withings API.
@@ -359,134 +281,38 @@ const (
 	YTM SegmentType = "ytm"
 	// ZIG writes the active zig version
 	ZIG SegmentType = "zig"
+	// ZVM writes the active zig version used in the zvm environment
+	ZVM SegmentType = "zvm"
 )
 
-// Segments contains all available prompt segment writers.
 // Consumers of the library can also add their own segment writer.
-var Segments = map[SegmentType]func() SegmentWriter{
-	ANGULAR:         func() SegmentWriter { return &segments.Angular{} },
-	ARGOCD:          func() SegmentWriter { return &segments.Argocd{} },
-	AURELIA:         func() SegmentWriter { return &segments.Aurelia{} },
-	AWS:             func() SegmentWriter { return &segments.Aws{} },
-	AZ:              func() SegmentWriter { return &segments.Az{} },
-	AZD:             func() SegmentWriter { return &segments.Azd{} },
-	AZFUNC:          func() SegmentWriter { return &segments.AzFunc{} },
-	BATTERY:         func() SegmentWriter { return &segments.Battery{} },
-	BAZEL:           func() SegmentWriter { return &segments.Bazel{} },
-	BREWFATHER:      func() SegmentWriter { return &segments.Brewfather{} },
-	BUF:             func() SegmentWriter { return &segments.Buf{} },
-	BUN:             func() SegmentWriter { return &segments.Bun{} },
-	CARBONINTENSITY: func() SegmentWriter { return &segments.CarbonIntensity{} },
-	CDS:             func() SegmentWriter { return &segments.Cds{} },
-	CF:              func() SegmentWriter { return &segments.Cf{} },
-	CFTARGET:        func() SegmentWriter { return &segments.CfTarget{} },
-	CMAKE:           func() SegmentWriter { return &segments.Cmake{} },
-	CMD:             func() SegmentWriter { return &segments.Cmd{} },
-	CONNECTION:      func() SegmentWriter { return &segments.Connection{} },
-	CRYSTAL:         func() SegmentWriter { return &segments.Crystal{} },
-	DART:            func() SegmentWriter { return &segments.Dart{} },
-	DENO:            func() SegmentWriter { return &segments.Deno{} },
-	DOCKER:          func() SegmentWriter { return &segments.Docker{} },
-	DOTNET:          func() SegmentWriter { return &segments.Dotnet{} },
-	ELIXIR:          func() SegmentWriter { return &segments.Elixir{} },
-	EXECUTIONTIME:   func() SegmentWriter { return &segments.Executiontime{} },
-	EXIT:            func() SegmentWriter { return &segments.Status{} },
-	FIREBASE:        func() SegmentWriter { return &segments.Firebase{} },
-	FLUTTER:         func() SegmentWriter { return &segments.Flutter{} },
-	FORTRAN:         func() SegmentWriter { return &segments.Fortran{} },
-	FOSSIL:          func() SegmentWriter { return &segments.Fossil{} },
-	GCP:             func() SegmentWriter { return &segments.Gcp{} },
-	GIT:             func() SegmentWriter { return &segments.Git{} },
-	GITVERSION:      func() SegmentWriter { return &segments.GitVersion{} },
-	GOLANG:          func() SegmentWriter { return &segments.Golang{} },
-	HASKELL:         func() SegmentWriter { return &segments.Haskell{} },
-	HELM:            func() SegmentWriter { return &segments.Helm{} },
-	IPIFY:           func() SegmentWriter { return &segments.IPify{} },
-	JAVA:            func() SegmentWriter { return &segments.Java{} },
-	HTTP:            func() SegmentWriter { return &segments.HTTP{} },
-	JUJUTSU:         func() SegmentWriter { return &segments.Jujutsu{} },
-	JULIA:           func() SegmentWriter { return &segments.Julia{} },
-	KOTLIN:          func() SegmentWriter { return &segments.Kotlin{} },
-	KUBECTL:         func() SegmentWriter { return &segments.Kubectl{} },
-	LASTFM:          func() SegmentWriter { return &segments.LastFM{} },
-	LUA:             func() SegmentWriter { return &segments.Lua{} },
-	MERCURIAL:       func() SegmentWriter { return &segments.Mercurial{} },
-	MOJO:            func() SegmentWriter { return &segments.Mojo{} },
-	MVN:             func() SegmentWriter { return &segments.Mvn{} },
-	NBA:             func() SegmentWriter { return &segments.Nba{} },
-	NBGV:            func() SegmentWriter { return &segments.Nbgv{} },
-	NIGHTSCOUT:      func() SegmentWriter { return &segments.Nightscout{} },
-	NIXSHELL:        func() SegmentWriter { return &segments.NixShell{} },
-	NIM:             func() SegmentWriter { return &segments.Nim{} },
-	NODE:            func() SegmentWriter { return &segments.Node{} },
-	NPM:             func() SegmentWriter { return &segments.Npm{} },
-	NX:              func() SegmentWriter { return &segments.Nx{} },
-	OCAML:           func() SegmentWriter { return &segments.OCaml{} },
-	OS:              func() SegmentWriter { return &segments.Os{} },
-	OWM:             func() SegmentWriter { return &segments.Owm{} },
-	PATH:            func() SegmentWriter { return &segments.Path{} },
-	PERL:            func() SegmentWriter { return &segments.Perl{} },
-	PHP:             func() SegmentWriter { return &segments.Php{} },
-	PLASTIC:         func() SegmentWriter { return &segments.Plastic{} },
-	PNPM:            func() SegmentWriter { return &segments.Pnpm{} },
-	PROJECT:         func() SegmentWriter { return &segments.Project{} },
-	PULUMI:          func() SegmentWriter { return &segments.Pulumi{} },
-	PYTHON:          func() SegmentWriter { return &segments.Python{} },
-	QUASAR:          func() SegmentWriter { return &segments.Quasar{} },
-	R:               func() SegmentWriter { return &segments.R{} },
-	REACT:           func() SegmentWriter { return &segments.React{} },
-	ROOT:            func() SegmentWriter { return &segments.Root{} },
-	RUBY:            func() SegmentWriter { return &segments.Ruby{} },
-	RUST:            func() SegmentWriter { return &segments.Rust{} },
-	SAPLING:         func() SegmentWriter { return &segments.Sapling{} },
-	SESSION:         func() SegmentWriter { return &segments.Session{} },
-	SHELL:           func() SegmentWriter { return &segments.Shell{} },
-	SITECORE:        func() SegmentWriter { return &segments.Sitecore{} },
-	SPOTIFY:         func() SegmentWriter { return &segments.Spotify{} },
-	STATUS:          func() SegmentWriter { return &segments.Status{} },
-	STRAVA:          func() SegmentWriter { return &segments.Strava{} },
-	SVELTE:          func() SegmentWriter { return &segments.Svelte{} },
-	SVN:             func() SegmentWriter { return &segments.Svn{} },
-	SWIFT:           func() SegmentWriter { return &segments.Swift{} },
-	SYSTEMINFO:      func() SegmentWriter { return &segments.SystemInfo{} },
-	TALOSCTL:        func() SegmentWriter { return &segments.TalosCTL{} },
-	TAURI:           func() SegmentWriter { return &segments.Tauri{} },
-	TERRAFORM:       func() SegmentWriter { return &segments.Terraform{} },
-	TEXT:            func() SegmentWriter { return &segments.Text{} },
-	TIME:            func() SegmentWriter { return &segments.Time{} },
-	UI5TOOLING:      func() SegmentWriter { return &segments.UI5Tooling{} },
-	UMBRACO:         func() SegmentWriter { return &segments.Umbraco{} },
-	UNITY:           func() SegmentWriter { return &segments.Unity{} },
-	UPGRADE:         func() SegmentWriter { return &segments.Upgrade{} },
-	V:               func() SegmentWriter { return &segments.V{} },
-	VALA:            func() SegmentWriter { return &segments.Vala{} },
-	WAKATIME:        func() SegmentWriter { return &segments.Wakatime{} },
-	WINREG:          func() SegmentWriter { return &segments.WindowsRegistry{} },
-	WITHINGS:        func() SegmentWriter { return &segments.Withings{} },
-	XMAKE:           func() SegmentWriter { return &segments.XMake{} },
-	YARN:            func() SegmentWriter { return &segments.Yarn{} },
-	YTM:             func() SegmentWriter { return &segments.Ytm{} },
-	ZIG:             func() SegmentWriter { return &segments.Zig{} },
-}
 
 func (segment *Segment) MapSegmentWithWriter(env runtime.Environment) error {
 	segment.env = env
 
-	if segment.Properties == nil {
-		segment.Properties = make(properties.Map)
+	if segment.Options == nil {
+		segment.Options = make(options.Map)
 	}
 
-	f, ok := Segments[segment.Type]
-	if !ok {
-		return errors.New("unable to map writer")
+	writer, err := newSegmentWriter(segment.Type)
+	if err != nil {
+		return err
 	}
 
-	writer := f()
-	wrapper := &properties.Wrapper{
-		Properties: segment.Properties,
+	// nil on a build with no writers (see segment_registry_js.go); the segment renders from its
+	// recorded data instead.
+	if writer != nil {
+		writer.Init(segment.Options, env)
 	}
 
-	writer.Init(wrapper, env)
+	// After Init, so the writer can layer the analyzed field set on top of a
+	// fully initialized state. Unstamped segments (config never resolved)
+	// deliver an unanalyzable set whose heuristic sources are the segment's
+	// own raw texts, so even library callers get display-correct fetching.
+	if consumer, ok := writer.(FieldSetConsumer); ok {
+		consumer.SetReferencedFields(segment.refSet())
+	}
+
 	segment.writer = writer
 
 	return nil

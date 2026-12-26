@@ -23,13 +23,13 @@
           "background": "#FF9248",
           "foreground": "#2d3436",
           "powerline_symbol": "\ue0b0",
-          "properties": {
+          "options": {
             "folder_icon": " \uf07b ",
             "home_icon": "\ue617",
             "style": "folder"
           },
           "style": "powerline",
-          "template": " \uf07b\uea9c {{ .Path }} ",
+          "template": "\uf07b\u200b\uea9c\u200b{{ .Path }}",
           "type": "path"
         },
         {
@@ -42,10 +42,8 @@
           ],
           "foreground": "#011627",
           "powerline_symbol": "\ue0b0",
-          "properties": {
-            "branch_icon": "\ue725 ",
-            "fetch_status": true,
-            "fetch_upstream_icon": true
+          "options": {
+            "branch_icon": "\ue725 "
           },
           "style": "powerline",
           "template": " {{ .UpstreamIcon }}{{ .HEAD }}{{if .BranchStatus }} {{ .BranchStatus }}{{ end }}{{ if .Working.Changed }} \uf044 {{ .Working.String }}{{ end }}{{ if and (.Working.Changed) (.Staging.Changed) }} |{{ end }}{{ if .Staging.Changed }}<#ef5350> \uf046 {{ .Staging.String }}</>{{ end }} ",
@@ -54,12 +52,12 @@
         {
           "background": "#83769c",
           "foreground": "#ffffff",
-          "properties": {
+          "options": {
             "style": "roundrock",
             "threshold": 0
           },
           "style": "diamond",
-          "template": " \ueba2 {{ .FormattedMs }}\u2800",
+          "template": " \ueba2\u200b{{ .FormattedMs }}\u2800",
           "trailing_diamond": "\ue0b4",
           "type": "executiontime"
         }
@@ -73,7 +71,7 @@
           "background": "#303030",
           "foreground": "#3C873A",
           "leading_diamond": "\ue0b6",
-          "properties": {
+          "options": {
             "fetch_package_manager": true,
             "npm_icon": " <#cc3a3a>\ue5fa</> ",
             "yarn_icon": " <#348cba>\ue6a7</>"
@@ -147,15 +145,6 @@
           "type": "angular"
         },
         {
-          "background": "#ffffff",
-          "foreground": "#de1f84",
-          "leading_diamond": " \ue0b6",
-          "style": "diamond",
-          "template": "\u03b1 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }}",
-          "trailing_diamond": "\ue0b4 ",
-          "type": "aurelia"
-        },
-        {
           "background": "#1e293b",
           "foreground": "#ffffff",
           "leading_diamond": " \ue0b6",
@@ -213,8 +202,7 @@
           "background": "#b2bec3",
           "foreground": "#222222",
           "leading_diamond": "\ue0b6",
-          "trailing_diamond": "<transparent,background>\ue0b2</>",
-          "properties": {
+          "options": {
             "linux": "\ue712",
             "macos": "\ue711",
             "windows": "\ue70f"
@@ -231,23 +219,21 @@
             "{{if eq \"Full\" .State.String}}#33DD2D{{end}}"
           ],
           "foreground": "#262626",
-          "invert_powerline": true,
-          "powerline_symbol": "\ue0b2",
-          "properties": {
+          "leading_diamond": "\ue0b2",
+          "options": {
             "charged_icon": "\uf240 ",
             "charging_icon": "\uf1e6 ",
             "discharging_icon": "\ue234 "
           },
-          "style": "powerline",
-          "template": " {{ if not .Error }}{{ .Icon }}{{ .Percentage }}{{ end }}{{ .Error }}\uf295 ",
+          "style": "diamond",
+          "template": " {{ if not .Error }}{{ .Icon }}{{ .Percentage }}{{ end }}{{ .Error }}\uf295 <#262626>\ue0b2</>",
           "type": "battery"
         },
         {
           "background": "#40c4ff",
           "foreground": "#ffffff",
-          "invert_powerline": true,
           "leading_diamond": "\ue0b2",
-          "properties": {
+          "options": {
             "time_format": "_2,15:04"
           },
           "style": "diamond",
@@ -271,7 +257,7 @@
         {
           "foreground": "#e0f8ff",
           "foreground_templates": ["{{ if gt .Code 0 }}#ef5350{{ end }}"],
-          "properties": {
+          "options": {
             "always_enabled": true
           },
           "style": "plain",
@@ -282,5 +268,5 @@
       "type": "prompt"
     }
   ],
-  "version": 3
+  "version": 4
 }

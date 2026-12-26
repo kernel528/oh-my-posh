@@ -1,3 +1,4 @@
+//nolint:dupl // react and aurelia are deliberately parallel: identical node-package detection, differing only in package name and version metadata
 package segments
 
 type Aurelia struct {
@@ -9,20 +10,32 @@ func (a *Aurelia) Template() string {
 }
 
 func (a *Aurelia) Enabled() bool {
-	a.extensions = []string{"package.json"}
-	a.commands = []*cmd{
-		{
-			regex:      `(?:(?P<version>((?P<major>[0-9]+).(?P<minor>[0-9]+).(?P<patch>[0-9]+)(-(?P<prerelease>[a-z]+).(?P<buildmetadata>[0-9]+))?)))`,
-			getVersion: a.getVersion,
-		},
-	}
-	a.versionURLTemplate = "https://github.com/aurelia/aurelia/releases/tag/v{{ .Full }}"
+	a.loadSpec()
 
 	if !a.hasNodePackage("aurelia") {
 		return false
 	}
 
 	return a.Language.Enabled()
+}
+
+// Activation implements the activation gate; see Language.activation.
+func (a *Aurelia) Activation() Activation {
+	a.loadSpec()
+
+	return a.activation()
+}
+
+func (a *Aurelia) loadSpec() {
+	a.extensions = []string{fileName}
+	a.tooling = map[string]*cmd{
+		"aurelia": {
+			regex:      versionRegexSemver,
+			getVersion: a.getVersion,
+		},
+	}
+	a.defaultTooling = []string{"aurelia"}
+	a.versionURLTemplate = "https://github.com/aurelia/aurelia/releases/tag/v{{ .Full }}"
 }
 
 func (a *Aurelia) getVersion() (string, error) {

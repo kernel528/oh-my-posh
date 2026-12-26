@@ -23,7 +23,7 @@
       "segments": [
         {
           "foreground": "#ff8800",
-          "properties": {
+          "options": {
             "macos": "mac"
           },
           "style": "plain",
@@ -44,11 +44,12 @@
         },
         {
           "foreground": "#62c0ff",
-          "properties": {
+          "options": {
             "folder_separator_icon": "/",
             "style": "full"
           },
           "style": "plain",
+          "template": " {{ .Path }} ",
           "type": "path"
         },
         {
@@ -59,10 +60,8 @@
             "{{ if gt .Ahead 0 }}#9962ff{{ end }}",
             "{{ if gt .Behind 0 }}#c062ff{{ end }}"
           ],
-          "properties": {
-            "branch_template": "{{ trunc 25 .Branch }}",
-            "fetch_status": true,
-            "fetch_upstream_icon": true
+          "options": {
+            "branch_template": "{{ trunc 25 .Branch }}"
           },
           "style": "plain",
           "template": "<#ff8800>on</> {{.UpstreamIcon }}{{ .HEAD }}{{if .BranchStatus }} {{ .BranchStatus }}{{ end }}{{ if .Working.Changed }} \uf044 {{ .Working.String }}{{ end }}{{ if and (.Working.Changed) (.Staging.Changed) }} |{{ end }}{{ if .Staging.Changed }} \uf046 {{ .Staging.String }}{{ end }}{{ if gt .StashCount 0 }} \ueb4b {{ .StashCount }}{{ end }} ",
@@ -78,5 +77,5 @@
       "type": "prompt"
     }
   ],
-  "version": 3
+  "version": 4
 }

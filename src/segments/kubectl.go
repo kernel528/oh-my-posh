@@ -3,22 +3,34 @@ package segments
 import (
 	"path/filepath"
 
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
+	"github.com/jandedobbeleer/oh-my-posh/src/template"
 
-	"gopkg.in/yaml.v3"
+	yaml "go.yaml.in/yaml/v3"
 )
 
 // Whether to use kubectl or read kubeconfig ourselves
 const (
-	ParseKubeConfig properties.Property = "parse_kubeconfig"
-	ContextAliases  properties.Property = "context_aliases"
+	ParseKubeConfig options.Option = "parse_kubeconfig"
+	ContextAliases  options.Option = "context_aliases"
+	ClusterAliases  options.Option = "cluster_aliases"
 )
 
 type Kubectl struct {
 	Base
 
-	KubeContext
-	Context string
+	// Context is markup: a context_aliases value is user configuration and
+	// may carry <...> anchors, while the kubeconfig-sourced context is escaped.
+	Context template.Markup
+	// Cluster is markup: a cluster_aliases value is user configuration and
+	// may carry <...> anchors, while the kubeconfig-sourced cluster is escaped.
+	Cluster   template.Markup
+	User      string
+	Namespace string
+
+	// context and cluster hold the raw, unaliased names used for alias lookups.
+	context string
+	cluster string
 	dirty   bool
 }
 
@@ -41,7 +53,7 @@ func (k *Kubectl) Template() string {
 }
 
 func (k *Kubectl) Enabled() bool {
-	parseKubeConfig := k.props.GetBool(ParseKubeConfig, true)
+	parseKubeConfig := k.options.Bool(ParseKubeConfig, true)
 
 	if parseKubeConfig {
 		return k.doParseKubeConfig()
@@ -59,7 +71,7 @@ func (k *Kubectl) doParseKubeConfig() bool {
 	}
 
 	contexts := make(map[string]*KubeContext)
-	k.Context = ""
+	k.context = ""
 
 	for _, kubeconfig := range kubeconfigs {
 		if kubeconfig == "" {
@@ -80,26 +92,29 @@ func (k *Kubectl) doParseKubeConfig() bool {
 			}
 		}
 
-		if k.Context == "" {
-			k.Context = config.CurrentContext
+		if k.context == "" {
+			k.context = config.CurrentContext
 		}
 
-		context, exists := contexts[k.Context]
+		context, exists := contexts[k.context]
 		if !exists {
 			continue
 		}
 
 		if context != nil {
-			k.KubeContext = *context
+			k.cluster = context.Cluster
+			k.User = context.User
+			k.Namespace = context.Namespace
 		}
 
 		k.SetContextAlias()
+		k.SetClusterAlias()
 		k.dirty = true
 
 		return true
 	}
 
-	displayError := k.props.GetBool(properties.DisplayError, false)
+	displayError := k.options.Bool(options.DisplayError, false)
 	if !displayError {
 		return false
 	}
@@ -114,7 +129,7 @@ func (k *Kubectl) doCallKubectl() bool {
 	}
 
 	result, err := k.env.RunCommand(cmd, "config", "view", "--output", "yaml", "--minify")
-	displayError := k.props.GetBool(properties.DisplayError, false)
+	displayError := k.options.Bool(options.DisplayError, false)
 	if err != nil && displayError {
 		k.setError("KUBECTL ERR")
 		return true
@@ -130,30 +145,47 @@ func (k *Kubectl) doCallKubectl() bool {
 		return false
 	}
 
-	k.Context = config.CurrentContext
+	k.context = config.CurrentContext
 	k.SetContextAlias()
 	k.dirty = true
 
 	if len(config.Contexts) > 0 {
-		k.KubeContext = *config.Contexts[0].Context
+		context := config.Contexts[0].Context
+		k.cluster = context.Cluster
+		k.User = context.User
+		k.Namespace = context.Namespace
+		k.SetClusterAlias()
 	}
 
 	return true
 }
 
 func (k *Kubectl) setError(message string) {
-	if k.Context == "" {
-		k.Context = message
+	if k.context == "" {
+		k.context = message
+		k.Context = template.RawMarkup(message)
 	}
 
 	k.Namespace = message
 	k.User = message
-	k.Cluster = message
+	k.cluster = message
+	k.Cluster = template.RawMarkup(message)
 }
 
 func (k *Kubectl) SetContextAlias() {
-	aliases := k.props.GetKeyValueMap(ContextAliases, map[string]string{})
-	if alias, exists := aliases[k.Context]; exists {
-		k.Context = alias
+	k.Context = template.EscapeMarkup(k.context)
+
+	aliases := k.options.KeyValueMap(ContextAliases, map[string]string{})
+	if alias, exists := aliases[k.context]; exists {
+		k.Context = template.RawMarkup(alias)
+	}
+}
+
+func (k *Kubectl) SetClusterAlias() {
+	k.Cluster = template.EscapeMarkup(k.cluster)
+
+	aliases := k.options.KeyValueMap(ClusterAliases, map[string]string{})
+	if alias, exists := aliases[k.cluster]; exists {
+		k.Cluster = template.RawMarkup(alias)
 	}
 }

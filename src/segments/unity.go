@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/jandedobbeleer/oh-my-posh/src/log"
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
 	"github.com/jandedobbeleer/oh-my-posh/src/regex"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
 )
 
 type Unity struct {
@@ -20,6 +20,13 @@ type Unity struct {
 
 func (u *Unity) Template() string {
 	return " \ue721 {{ .UnityVersion }}{{ if .CSharpVersion }} {{ .CSharpVersion }}{{ end }} "
+}
+
+// Activation gates on the ProjectSettings marker GetUnityVersion searches
+// for; the search itself stays in Enabled because its result (the project
+// directory) is what the version lookup reads from.
+func (u *Unity) Activation() Activation {
+	return Activation{ProjectFiles: []string{"ProjectSettings"}}
 }
 
 func (u *Unity) Enabled() bool {
@@ -78,36 +85,42 @@ func (u *Unity) GetUnityVersion() (string, error) {
 	return "", errors.New("ProjectSettings/ProjectVersion.txt is missing m_EditorVersion")
 }
 
+const (
+	csharp6  = "C# 6"
+	csharp73 = "C# 7.3"
+	csharp8  = "C# 8"
+	csharp9  = "C# 9"
+)
+
 func (u *Unity) GetCSharpVersion() (version string, err error) {
-	lastDotIndex := strings.LastIndex(u.UnityVersion, ".")
-	if lastDotIndex == -1 {
+	shortUnityVersion, _, found := strings.CutLast(u.UnityVersion, ".")
+	if !found {
 		return "", errors.New("lastDotIndex")
 	}
-	shortUnityVersion := u.UnityVersion[0:lastDotIndex]
 
 	var csharpVersionsByUnityVersion = map[string]string{
-		"2017.1": "C# 6",
-		"2017.2": "C# 6",
-		"2017.3": "C# 6",
-		"2017.4": "C# 6",
-		"2018.1": "C# 6",
-		"2018.2": "C# 6",
-		"2018.3": "C# 7.3",
-		"2018.4": "C# 7.3",
-		"2019.1": "C# 7.3",
-		"2019.2": "C# 7.3",
-		"2019.3": "C# 7.3",
-		"2019.4": "C# 7.3",
-		"2020.1": "C# 7.3",
-		"2020.2": "C# 8",
-		"2020.3": "C# 8",
-		"2021.1": "C# 8",
-		"2021.2": "C# 9",
-		"2021.3": "C# 9",
-		"2022.1": "C# 9",
-		"2022.2": "C# 9",
-		"2023.1": "C# 9",
-		"2023.2": "C# 9",
+		"2017.1": csharp6,
+		"2017.2": csharp6,
+		"2017.3": csharp6,
+		"2017.4": csharp6,
+		"2018.1": csharp6,
+		"2018.2": csharp6,
+		"2018.3": csharp73,
+		"2018.4": csharp73,
+		"2019.1": csharp73,
+		"2019.2": csharp73,
+		"2019.3": csharp73,
+		"2019.4": csharp73,
+		"2020.1": csharp73,
+		"2020.2": csharp8,
+		"2020.3": csharp8,
+		"2021.1": csharp8,
+		"2021.2": csharp9,
+		"2021.3": csharp9,
+		"2022.1": csharp9,
+		"2022.2": csharp9,
+		"2023.1": csharp9,
+		"2023.2": csharp9,
 	}
 
 	csharpVersion, found := csharpVersionsByUnityVersion[shortUnityVersion]
@@ -121,7 +134,7 @@ func (u *Unity) GetCSharpVersion() (version string, err error) {
 
 func (u *Unity) GetCSharpVersionFromWeb(shortUnityVersion string) (version string, err error) {
 	url := fmt.Sprintf("https://docs.unity3d.com/%s/Documentation/Manual/CSharpCompiler.html", shortUnityVersion)
-	httpTimeout := u.props.GetInt(properties.HTTPTimeout, 2000)
+	httpTimeout := u.options.Int(options.HTTPTimeout, 2000)
 
 	body, err := u.env.HTTPRequest(url, nil, httpTimeout)
 	if err != nil {

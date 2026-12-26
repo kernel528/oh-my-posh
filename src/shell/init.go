@@ -33,7 +33,7 @@ func getExecutablePath(env runtime.Environment) (string, error) {
 		return path.Base(executable), nil
 	}
 
-	// On Windows, it fails when the excutable is called in MSYS2 for example
+	// On Windows, it fails when the executable is called in MSYS2 for example
 	// which uses unix style paths to resolve the executable's location.
 	// PowerShell knows how to resolve both, so we can swap this without any issue.
 	if env.GOOS() == runtime.WINDOWS {
@@ -43,55 +43,121 @@ func getExecutablePath(env runtime.Environment) (string, error) {
 	return executable, nil
 }
 
-func Init(env runtime.Environment, feats Features) string {
+type SecondaryPrompt struct {
+	Text       string
+	KeepPrompt bool
+}
+
+func Init(env runtime.Environment, feats Features, secondary SecondaryPrompt) string {
 	switch env.Flags().Shell {
-	case ELVISH, PWSH:
-		if env.Flags().Shell != ELVISH && !env.Flags().Eval {
-			return PrintInit(env, feats, nil)
+	case PWSH:
+		if !env.Flags().Eval {
+			return generateAndSourceScript(env, feats, secondary)
 		}
 
-		executable, err := getExecutablePath(env)
-		if err != nil {
-			return noExe
-		}
-
-		var additionalParams string
-
-		if env.Flags().Strict {
-			additionalParams += " --strict"
-		}
-
-		if env.Flags().Eval {
-			additionalParams += " --eval"
-		}
-
-		config := quotePwshOrElvishStr(env.Flags().ConfigPath)
-		executable = quotePwshOrElvishStr(executable)
-
-		var command string
-
-		switch env.Flags().Shell {
-		case PWSH:
-			command = "(@(& %s init %s --config=%s --print%s) -join \"`n\") | Invoke-Expression"
-		case ELVISH:
-			command = "eval ((external %s) init %s --config=%s --print%s | slurp)"
-		}
-
-		return fmt.Sprintf(command, executable, env.Flags().Shell, config, additionalParams)
-	case ZSH, BASH, FISH, CMD, XONSH, NU:
-		return PrintInit(env, feats, nil)
+		return recurseInitCommand(env)
+	case ELVISH:
+		return recurseInitCommand(env)
+	case NU:
+		return initNu(env, feats, secondary)
+	case ZSH, BASH, FISH, CMD, XONSH, YASH:
+		return generateAndSourceScript(env, feats, secondary)
 	default:
 		return fmt.Sprintf(`echo "%s is not supported by Oh My Posh"`, env.Flags().Shell)
 	}
 }
 
-func PrintInit(env runtime.Environment, features Features, startTime *time.Time) string {
-	async := features&Async != 0
+// Used by the --print flag to output the script to stdout.
+func Script(env runtime.Environment, feats Features, secondary SecondaryPrompt) string {
+	script := generateScript(env, feats)
+	script = strings.ReplaceAll(script, "::SECONDARY_PROMPT::", quoteNuStr(secondary.Text))
+	return fmt.Sprintf("%s\n%s", sessionScript(env, secondary), script)
+}
 
-	if scriptPath, OK := hasScript(env); OK {
-		return sourceInit(env, scriptPath, async)
+// Used by the --debug flag.
+func Debug(env runtime.Environment, feats Features, secondary SecondaryPrompt, startTime *time.Time) string {
+	script := generateScript(env, feats)
+	script = strings.ReplaceAll(script, "::SECONDARY_PROMPT::", quoteNuStr(secondary.Text))
+
+	log.Debug(script)
+
+	if _, err := writeScript(env, script); err != nil {
+		log.Error(err)
 	}
 
+	return printDebugInfo(env, startTime)
+}
+
+// Re-invokes oh-my-posh with --print; used by PWSH and Elvish, which eval the script.
+func recurseInitCommand(env runtime.Environment) string {
+	executable, err := getExecutablePath(env)
+	if err != nil {
+		return noExe
+	}
+
+	var additionalParams string
+
+	if env.Flags().Strict {
+		additionalParams += " --strict"
+	}
+
+	if env.Flags().Eval {
+		additionalParams += " --eval"
+	}
+
+	config := env.Flags().ConfigPath
+
+	var command string
+
+	switch env.Flags().Shell {
+	case PWSH:
+		command = "(@(& %s init %s --config=%s --print%s) -join \"`n\") | Invoke-Expression"
+		config = quotePwshStr(config)
+		executable = quotePwshStr(executable)
+	case ELVISH:
+		command = "eval ((external %s) init %s --config=%s --print%s | slurp)"
+		config = quoteElvishStr(config)
+		executable = quoteElvishStr(executable)
+	}
+
+	return fmt.Sprintf(command, executable, env.Flags().Shell, config, additionalParams)
+}
+
+func generateAndSourceScript(env runtime.Environment, feats Features, secondary SecondaryPrompt) string {
+	async := feats&Async != 0
+
+	if scriptPath, ok := hasScript(env); ok {
+		return sourceCommand(env, scriptPath, async, secondary)
+	}
+
+	script := generateScript(env, feats)
+
+	log.Debug(script)
+
+	scriptPath, err := writeScript(env, script)
+	if err != nil {
+		return fmt.Sprintf("echo \"Failed to write init script: %s\"", err.Error())
+	}
+
+	return sourceCommand(env, scriptPath, async, secondary)
+}
+
+// Returns empty since Nu automatically loads scripts from the autoload directory.
+func initNu(env runtime.Environment, feats Features, secondary SecondaryPrompt) string {
+	script := generateNuScript(env, feats)
+	script = strings.ReplaceAll(script, "::SECONDARY_PROMPT::", quoteNuStr(secondary.Text))
+
+	scriptPath, err := writeScript(env, script)
+	if err != nil {
+		return fmt.Sprintf("echo \"Failed to write init script: %s\"", err.Error())
+	}
+
+	log.Debug("nu init script written to:", scriptPath)
+
+	return ""
+}
+
+func generateScript(env runtime.Environment, feats Features) string {
 	executable, err := getExecutablePath(env)
 	if err != nil {
 		return noExe
@@ -99,11 +165,16 @@ func PrintInit(env runtime.Environment, features Features, startTime *time.Time)
 
 	bashBLEsession = len(env.Getenv("BLE_SESSION_ID")) != 0
 
+	// Only nu consumes the ::CONFIG:: placeholder: it has no eval'd session
+	// script to export POSH_CONFIG from, so the value is baked into its init
+	// script instead. All other shells get it via sessionScript.
+	var config string
+
 	var script string
 
 	switch env.Flags().Shell {
 	case PWSH:
-		executable = quotePwshOrElvishStr(executable)
+		executable = quotePwshStr(executable)
 		script = pwshInit
 	case ZSH:
 		executable = QuotePosixStr(executable)
@@ -119,65 +190,51 @@ func PrintInit(env runtime.Environment, features Features, startTime *time.Time)
 		script = cmdInit
 	case NU:
 		executable = quoteNuStr(executable)
+		config = quoteNuStr(env.Flags().ConfigPath)
 		script = nuInit
 	case ELVISH:
-		executable = quotePwshOrElvishStr(executable)
+		executable = quoteElvishStr(executable)
 		script = elvishInit
 	case XONSH:
 		executable = quotePythonStr(executable)
 		script = xonshInit
+	case YASH:
+		executable = quoteYashStr(executable)
+		script = yashInit
 	default:
 		return fmt.Sprintf("echo \"No initialization script available for %s\"", env.Flags().Shell)
 	}
 
+	// Remove UTF-8 BOM if present, as it can cause issues in some shells.
+	script = strings.TrimPrefix(script, "\xef\xbb\xbf")
+
 	init := strings.NewReplacer(
 		"::OMP::", executable,
 		"::SESSION_ID::", cache.SessionID(),
+		"::CONFIG::", config,
 	).Replace(script)
 
-	shellScript := features.Lines(env.Flags().Shell).String(init)
+	return feats.Lines(env.Flags().Shell).String(init)
+}
 
-	if env.Flags().Eval {
-		return fmt.Sprintf("%s\n%s", sessionScript(env.Flags().Shell), shellScript)
-	}
-
-	log.Debug(shellScript)
-
-	scriptPath, err := writeScript(env, shellScript)
+func generateNuScript(env runtime.Environment, feats Features) string {
+	executable, err := getExecutablePath(env)
 	if err != nil {
-		return fmt.Sprintf("echo \"Failed to write init script: %s\"", err.Error())
+		return noExe
 	}
 
-	sourceCommand := sourceInit(env, scriptPath, async)
+	executable = quoteNuStr(executable)
 
-	if !env.Flags().Debug {
-		return sourceCommand
-	}
+	init := strings.NewReplacer(
+		"::OMP::", executable,
+		"::SESSION_ID::", cache.SessionID(),
+		"::CONFIG::", quoteNuStr(env.Flags().ConfigPath),
+	).Replace(nuInit)
 
-	if len(sourceCommand) != 0 {
-		log.Debug("init source command:", sourceCommand)
-	}
-
-	return printDebug(env, startTime)
+	return feats.Lines(NU).String(init)
 }
 
-func printDebug(env runtime.Environment, startTime *time.Time) string {
-	builder := text.NewBuilder()
-
-	builder.WriteString(fmt.Sprintf("\n%s %s\n", log.Text("Init duration:").Green().Bold().Plain(), time.Since(*startTime)))
-
-	builder.WriteString(log.Text("\n\nLogs:\n\n").Green().Bold().Plain().String())
-	builder.WriteString(env.Logs())
-
-	return builder.String()
-}
-
-func sourceInit(env runtime.Environment, scriptPath string, async bool) string {
-	// nushell stores to autoload, no need to return anything
-	if env.Flags().Shell == NU {
-		return ""
-	}
-
+func sourceCommand(env runtime.Environment, scriptPath string, async bool, secondary SecondaryPrompt) string {
 	if env.IsCygwin() {
 		var err error
 		scriptPath, err = env.RunCommand("cygpath", "-u", scriptPath)
@@ -187,25 +244,30 @@ func sourceInit(env runtime.Environment, scriptPath string, async bool) string {
 		}
 	}
 
-	script := sessionScript(env.Flags().Shell)
+	script := sessionScript(env, secondary)
 
 	if async {
-		return script + sourceInitAsync(env.Flags().Shell, scriptPath)
+		return script + sourceCommandAsync(env.Flags().Shell, scriptPath)
 	}
 
 	switch env.Flags().Shell {
 	case PWSH:
-		script += fmt.Sprintf("& %s", quotePwshOrElvishStr(scriptPath))
+		script += fmt.Sprintf("& %s", quotePwshStr(scriptPath))
 	case ZSH, BASH:
 		script += fmt.Sprintf("source %s", QuotePosixStr(scriptPath))
 	case XONSH:
 		script += fmt.Sprintf("source %s", quotePythonStr(scriptPath))
 	case FISH:
 		script += fmt.Sprintf("source %s", quoteFishStr(scriptPath))
+	case YASH:
+		// yash has no source builtin, use the dot command instead
+		script += fmt.Sprintf(". %s", quoteYashStr(scriptPath))
 	case ELVISH:
-		script += fmt.Sprintf("eval (slurp < %s)", quotePwshOrElvishStr(scriptPath))
+		script += fmt.Sprintf("eval (slurp < %s)", quoteElvishStr(scriptPath))
 	case CMD:
-		script += fmt.Sprintf(`load(io.open('%s', "r"):read("*a"))()`, escapeLuaStr(scriptPath))
+		// dofile closes the file handle when done, io.open would leak it
+		// until the Lua GC kicks in, blocking script updates on Windows
+		script += fmt.Sprintf(`dofile('%s')`, escapeLuaStr(scriptPath))
 	default:
 		return fmt.Sprintf("echo \"No source command available for %s\"", env.Flags().Shell)
 	}
@@ -213,10 +275,28 @@ func sourceInit(env runtime.Environment, scriptPath string, async bool) string {
 	return script
 }
 
-func sourceInitAsync(shell, scriptPath string) string {
+func sourceCommandAsync(shell, scriptPath string) string {
 	switch shell {
 	case PWSH:
-		return fmt.Sprintf("function prompt() { & %s }", quotePwshOrElvishStr(scriptPath))
+		// Get-Variable, not a bare $global: dereference, for the "has this
+		// ever run before" check - on the very first run nothing has set
+		// $global:_ompOriginalPromptFunction yet, and a bare read of an
+		// unset variable throws under Set-StrictMode. The whole block is
+		// gated on that same check so re-sourcing the profile after the
+		// trampoline is installed is a true no-op - otherwise it would wipe
+		// $global:_ompPromptFunction/_ompInitialized that the module's real
+		// init set, and the module-load guard at the top of the init script
+		// returns before those get set again, leaving prompt() a permanent
+		// no-op.
+		return fmt.Sprintf(
+			"if (-not (Get-Variable -Name _ompOriginalPromptFunction -Scope Global -ErrorAction Ignore -ValueOnly)) { "+
+				"$global:_ompOriginalPromptFunction = $Function:prompt; "+
+				"$global:_ompPromptFunction = $null; "+
+				"$global:_ompInitialized = $false; "+
+				"function prompt() { if (-not $global:_ompInitialized) { $global:_ompAsyncInit = $true; & %s; return }; if ($global:_ompPromptFunction) { & $global:_ompPromptFunction } } "+
+				"}",
+			quotePwshStr(scriptPath),
+		)
 	case ZSH:
 		return fmt.Sprintf("precmd() { source %s }", QuotePosixStr(scriptPath))
 	case BASH:
@@ -229,20 +309,47 @@ func sourceInitAsync(shell, scriptPath string) string {
 	}
 }
 
-func sessionScript(shell string) string {
-	switch shell {
+func printDebugInfo(env runtime.Environment, startTime *time.Time) string {
+	builder := text.NewBuilder()
+
+	builder.WriteString(fmt.Sprintf("\n%s %s\n", log.Text("Init duration:").Green().Bold().Plain(), time.Since(*startTime)))
+
+	builder.WriteString(log.Text("\n\nLogs:\n\n").Green().Bold().Plain().String())
+	builder.WriteString(env.Logs())
+
+	return builder.String()
+}
+
+// sessionScript exports the session's environment variables: POSH_SESSION_ID
+// identifies the session cache, and POSH_CONFIG is pinned to the session's
+// resolved configuration source so it can be recovered when the session cache
+// is lost. A healthy session cache always wins, so POSH_CONFIG can not be used
+// to change the configuration mid-session.
+func sessionScript(env runtime.Environment, secondary SecondaryPrompt) string {
+	sessionID := cache.SessionID()
+	config := env.Flags().ConfigPath
+
+	switch env.Flags().Shell {
 	case PWSH:
-		return fmt.Sprintf("$env:POSH_SESSION_ID = \"%s\";", cache.SessionID())
-	case ZSH, BASH:
-		return fmt.Sprintf("export POSH_SESSION_ID=\"%s\";", cache.SessionID())
+		return fmt.Sprintf("$env:POSH_SESSION_ID = \"%s\"; $env:POSH_CONFIG = %s; $global:_ompSecondaryPrompt = %s;",
+			sessionID, quotePwshStr(config), quotePwshStr(secondary.Text))
+	case ZSH:
+		return fmt.Sprintf("export POSH_SESSION_ID=\"%s\"; export POSH_CONFIG=%s; _omp_secondary_prompt=%s; POSH_MULTILINE_KEEPPROMPT=%t;",
+			sessionID, QuotePosixStr(config), QuotePosixStr(secondary.Text), secondary.KeepPrompt)
+	case BASH:
+		return fmt.Sprintf("export POSH_SESSION_ID=\"%s\"; export POSH_CONFIG=%s; _omp_secondary_prompt=%s;",
+			sessionID, QuotePosixStr(config), QuotePosixStr(secondary.Text))
+	case YASH:
+		return fmt.Sprintf("export POSH_SESSION_ID=\"%s\"; export POSH_CONFIG=%s; _omp_secondary_prompt=%s;",
+			sessionID, quoteYashStr(config), quoteYashStr(secondary.Text))
 	case XONSH:
-		return fmt.Sprintf("$POSH_SESSION_ID = \"%s\";", cache.SessionID())
+		return fmt.Sprintf("$POSH_SESSION_ID = \"%s\"; $POSH_CONFIG = %s;", sessionID, quotePythonStr(config))
 	case FISH:
-		return fmt.Sprintf("set --export --global POSH_SESSION_ID \"%s\";", cache.SessionID())
+		return fmt.Sprintf("set --export --global POSH_SESSION_ID \"%s\"; set --export --global POSH_CONFIG %s;", sessionID, quoteFishStr(config))
 	case ELVISH:
-		return fmt.Sprintf("set-env POSH_SESSION_ID \"%s\";", cache.SessionID())
+		return fmt.Sprintf("set-env POSH_SESSION_ID \"%s\"; set-env POSH_CONFIG %s;", sessionID, quoteElvishStr(config))
 	case CMD:
-		return fmt.Sprintf(`os.setenv('POSH_SESSION_ID', '%s');`, cache.SessionID())
+		return fmt.Sprintf(`os.setenv('POSH_SESSION_ID', '%s'); os.setenv('POSH_CONFIG', '%s');`, sessionID, escapeLuaStr(config))
 	}
 	return ""
 }

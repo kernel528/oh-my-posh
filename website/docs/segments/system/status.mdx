@@ -21,13 +21,13 @@ import Config from "@site/src/components/Config.js";
     background_templates: ["{{ if .Error }}#e91e63{{ end }}"],
     trailing_diamond: "\uE0B4",
     template: "<#193549>\uE0B0</> \uE23A ",
-    properties: {
+    options: {
       always_enabled: true,
     },
   }}
 />
 
-## Properties
+## Options
 
 | Name               | Type      | Default       | Description                                                          |
 | ------------------ | :-------: | :-----------: | -------------------------------------------------------------------- |
@@ -41,9 +41,7 @@ import Config from "@site/src/components/Config.js";
 
 :::note default template
 
-```template
-{{ .String }}
-```
+<Config data={{ template: " {{ .String }} " }} />
 
 :::
 
@@ -69,6 +67,18 @@ In case you want the reason for the exit code instead of code itself, you can us
 ```template
 {{ if eq .Code 0 }}\uf00c{{ else }}\uf071 {{ reason .Code }}{{ end }}
 ```
+
+:::tip hide stale exit codes
+
+Pressing enter on an empty line does not run a command, so `.Code` still holds the previous
+command's exit code. Use the global [`.Executed`][templates] property in a `template` override to
+hide the segment when no command ran:
+
+```template
+{{ if .Executed }}{{ .Code }}{{ end }}
+```
+
+:::
 
 [templates]: /docs/configuration/templates
 [status-template]: #status-template

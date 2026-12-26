@@ -4,8 +4,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/jandedobbeleer/oh-my-posh/src/properties"
 	"github.com/jandedobbeleer/oh-my-posh/src/runtime/mock"
+	"github.com/jandedobbeleer/oh-my-posh/src/segments/options"
+	"github.com/jandedobbeleer/oh-my-posh/src/template"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -14,7 +15,11 @@ func TestTerraform(t *testing.T) {
 	cases := []struct {
 		Case              string
 		Template          string
+		Command           string
 		WorkspaceName     string
+		TenvEnv           string
+		TenvFile          string
+		TenvFileContent   string
 		ExpectedString    string
 		HasTfCommand      bool
 		HasTfFolder       bool
@@ -52,8 +57,10 @@ func TestTerraform(t *testing.T) {
 			FetchVersion:   true,
 		},
 		{
-			Case:              "files",
-			ExpectedString:    ">= 1.0.10",
+			Case: "files",
+			// required_version is repo-controlled data: its chevrons are escaped
+			// by the renderer and resolved back to >= by the writer
+			ExpectedString:    "<>>= 1.0.10",
 			ExpectedEnabled:   true,
 			WorkspaceName:     "default",
 			Template:          "{{ .Version }}",
@@ -79,21 +86,120 @@ func TestTerraform(t *testing.T) {
 			HasTfFiles:      true,
 			HasTfCommand:    true,
 		},
+		{
+			Case:            "terraform version from .terraform-version file",
+			ExpectedString:  "1.7.0",
+			ExpectedEnabled: true,
+			WorkspaceName:   "default",
+			Template:        "{{ .Version }}",
+			HasTfFolder:     true,
+			HasTfCommand:    true,
+			FetchVersion:    true,
+			TenvFile:        ".terraform-version",
+			TenvFileContent: "1.7.0\n",
+		},
+		{
+			Case:            "terraform version from TFENV_TERRAFORM_VERSION env",
+			ExpectedString:  "1.8.0",
+			ExpectedEnabled: true,
+			WorkspaceName:   "default",
+			Template:        "{{ .Version }}",
+			HasTfFolder:     true,
+			HasTfCommand:    true,
+			FetchVersion:    true,
+			TenvEnv:         "1.8.0",
+		},
+		{
+			Case:            "env takes precedence over .terraform-version file",
+			ExpectedString:  "1.8.0",
+			ExpectedEnabled: true,
+			WorkspaceName:   "default",
+			Template:        "{{ .Version }}",
+			HasTfFolder:     true,
+			HasTfCommand:    true,
+			FetchVersion:    true,
+			TenvEnv:         "1.8.0",
+			TenvFile:        ".terraform-version",
+			TenvFileContent: "1.7.0",
+		},
+		{
+			Case:              "tenv file takes precedence over terraform files",
+			ExpectedString:    "1.7.0",
+			ExpectedEnabled:   true,
+			WorkspaceName:     "default",
+			Template:          "{{ .Version }}",
+			HasTfVersionFiles: true,
+			HasTfCommand:      true,
+			FetchVersion:      true,
+			TenvFile:          ".terraform-version",
+			TenvFileContent:   "1.7.0",
+		},
+		{
+			Case:            "enabled by .terraform-version alone",
+			ExpectedString:  "1.7.0",
+			ExpectedEnabled: true,
+			WorkspaceName:   "default",
+			Template:        "{{ .Version }}",
+			HasTfCommand:    true,
+			FetchVersion:    true,
+			TenvFile:        ".terraform-version",
+			TenvFileContent: "1.7.0",
+		},
+		{
+			Case:            "tofu version from .opentofu-version file",
+			ExpectedString:  "1.8.5",
+			ExpectedEnabled: true,
+			WorkspaceName:   "default",
+			Template:        "{{ .Version }}",
+			Command:         "tofu",
+			HasTfFolder:     true,
+			HasTfCommand:    true,
+			FetchVersion:    true,
+			TenvFile:        ".opentofu-version",
+			TenvFileContent: "1.8.5",
+		},
+		{
+			Case:            "tofu version from TOFUENV_TOFU_VERSION env",
+			ExpectedString:  "1.9.0",
+			ExpectedEnabled: true,
+			WorkspaceName:   "default",
+			Template:        "{{ .Version }}",
+			Command:         "tofu",
+			HasTfFolder:     true,
+			HasTfCommand:    true,
+			FetchVersion:    true,
+			TenvEnv:         "1.9.0",
+		},
 	}
 
 	for _, tc := range cases {
 		env := new(mock.Environment)
 
-		env.On("HasCommand", "terraform").Return(tc.HasTfCommand)
+		cmd := tc.Command
+		if cmd == "" {
+			cmd = "terraform"
+		}
+
+		tenvEnvVar := "TFENV_TERRAFORM_VERSION"
+		tenvFile := ".terraform-version"
+		if cmd == "tofu" {
+			tenvEnvVar = "TOFUENV_TOFU_VERSION"
+			tenvFile = ".opentofu-version"
+		}
+
+		env.On("HasCommand", cmd).Return(tc.HasTfCommand)
 		env.On("HasFolder", ".terraform").Return(tc.HasTfFolder)
 		env.On("HasFiles", ".tf").Return(tc.HasTfFiles)
 		env.On("HasFiles", ".tfplan").Return(tc.HasTfFiles)
 		env.On("HasFiles", ".tfstate").Return(tc.HasTfFiles)
 		env.On("Pwd").Return("")
-		env.On("RunCommand", "terraform", []string{"workspace", "show"}).Return(tc.WorkspaceName, nil)
+		env.On("RunCommand", cmd, []string{"workspace", "show"}).Return(tc.WorkspaceName, nil)
 		env.On("HasFiles", "versions.tf").Return(tc.HasTfVersionFiles)
 		env.On("HasFiles", "main.tf").Return(tc.HasTfVersionFiles)
 		env.On("HasFiles", "terraform.tfstate").Return(tc.HasTfStateFile)
+		env.On("Getenv", tenvEnvVar).Return(tc.TenvEnv)
+		env.On("HasFiles", tenvFile).Return(tc.TenvFile == tenvFile)
+		env.On("FileContent", tenvFile).Return(tc.TenvFileContent)
 		if tc.HasTfVersionFiles {
 			content, _ := os.ReadFile("../test/versions.tf")
 			env.On("FileContent", "versions.tf").Return(string(content))
@@ -103,19 +209,64 @@ func TestTerraform(t *testing.T) {
 			env.On("FileContent", "terraform.tfstate").Return(string(content))
 		}
 
-		props := properties.Map{
-			properties.FetchVersion: tc.FetchVersion,
+		props := options.Map{
+			Command: cmd,
 		}
 
 		tf := &Terraform{}
 		tf.Init(props, env)
 
-		template := tc.Template
-		if template == "" {
-			template = tf.Template()
+		// the version fetch derives from a .Version reference now
+		refs := template.RefSet{Analyzable: true}
+		if tc.FetchVersion {
+			refs.Fields = []string{"Version"}
 		}
+		tf.SetReferencedFields(refs)
+
+		tmpl := tc.Template
+		if tmpl == "" {
+			tmpl = tf.Template()
+		}
+		// Enabled must stay standalone-correct (Force and pinned data bypass
+		// the gate), and the gate composition must agree with it
 		assert.Equal(t, tc.ExpectedEnabled, tf.Enabled(), tc.Case)
-		var got = renderTemplate(env, template, tf)
+		activation := tf.Activation()
+		enabled := activation.Active(env) && tf.Enabled()
+		assert.Equal(t, tc.ExpectedEnabled, enabled, tc.Case)
+		var got = renderTemplate(env, tmpl, tf)
 		assert.Equal(t, tc.ExpectedString, got, tc.Case)
+	}
+}
+
+// TestTerraformActivationDerivesVersionConditions pins the activation gate's
+// version-file conditions to the derived fetch: the tenv/version-file globs
+// join only when a template references .Version (refs arrive right after
+// Init, before the engine consults the gate).
+func TestTerraformActivationDerivesVersionConditions(t *testing.T) {
+	cases := []struct {
+		Case          string
+		Referenced    []string
+		ExpectedGlobs []string
+	}{
+		{
+			Case:          "version referenced widens the gate",
+			Referenced:    []string{"Version"},
+			ExpectedGlobs: []string{".tf", ".tfplan", ".tfstate", "versions.tf", "main.tf", "terraform.tfstate", ".terraform-version"},
+		},
+		{
+			Case:          "workspace-only template keeps the base gate",
+			Referenced:    []string{"WorkspaceName"},
+			ExpectedGlobs: []string{".tf", ".tfplan", ".tfstate"},
+		},
+	}
+
+	for _, tc := range cases {
+		tf := &Terraform{}
+		tf.Init(options.Map{}, new(mock.Environment))
+		tf.SetReferencedFields(template.RefSet{Fields: tc.Referenced, Analyzable: true})
+
+		activation := tf.Activation()
+		assert.Equal(t, tc.ExpectedGlobs, activation.FileGlobs, tc.Case)
+		assert.Equal(t, []string{".terraform"}, activation.Folders, tc.Case)
 	}
 }

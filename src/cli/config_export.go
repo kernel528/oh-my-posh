@@ -11,13 +11,15 @@ import (
 	"github.com/jandedobbeleer/oh-my-posh/src/config"
 	"github.com/jandedobbeleer/oh-my-posh/src/runtime/path"
 
-	"github.com/spf13/cobra"
+	"github.com/jandedobbeleer/oh-my-posh/src/cmdtree"
 )
 
-var output string
+var (
+	format string
+	output string
+)
 
-// exportCmd represents the export command
-var exportCmd = &cobra.Command{
+var exportCmd = &cmdtree.Command{
 	Use:   "export",
 	Short: "Export your config",
 	Long: `Export your config.
@@ -33,8 +35,8 @@ Exports the config file "~/myconfig.omp.json" in TOML format and prints the resu
 > oh-my-posh config export --output ~/new_config.omp.json
 
 Exports the current config to "~/new_config.omp.json" (in JSON format).`,
-	Args: cobra.NoArgs,
-	Run: func(_ *cobra.Command, _ []string) {
+	Args: cmdtree.NoArgs,
+	Run: func(_ *cmdtree.Command, _ []string) {
 		if output == "" && format == "" {
 			// usage error
 			fmt.Println("neither output path nor export format is specified")
@@ -44,14 +46,9 @@ Exports the current config to "~/new_config.omp.json" (in JSON format).`,
 
 		cache.Init(os.Getenv("POSH_SHELL"))
 
-		err := setConfigFlag()
-		if err != nil {
-			exitcode = 666
-			fmt.Println(err.Error())
-			return
-		}
+		setConfigFlag()
 
-		cfg := config.Load(configFlag, false)
+		cfg := config.Load(configFlag)
 
 		validateExportFormat := func() error {
 			format = strings.ToLower(format)
@@ -67,7 +64,7 @@ Exports the current config to "~/new_config.omp.json" (in JSON format).`,
 				// usage error
 				fmt.Printf("export format must be one of these: %s\n", strings.Join(formats, ", "))
 				exitcode = 2
-				return errors.New("invalide export format")
+				return errors.New("invalid export format")
 			}
 
 			return nil

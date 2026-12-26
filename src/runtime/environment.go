@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"encoding/json"
 	"io"
 	"io/fs"
 
@@ -22,8 +23,19 @@ const (
 	PRIMARY = "primary"
 )
 
+// Player-agnostic: the OS media-transport layer (e.g. Windows SMTC) can surface any app that publishes a session.
+type MediaInfo struct {
+	// Status is the lowercased playback status: playing/paused/stopped/closed/opened/changing.
+	Status      string
+	Title       string
+	Artist      string
+	Album       string
+	TrackNumber int
+}
+
 type Environment interface {
 	Getenv(key string) string
+	Setenv(key, value string)
 	Pwd() string
 	Home() string
 	User() string
@@ -43,14 +55,17 @@ type Environment interface {
 	DirIsWritable(input string) bool
 	CommandPath(command string) string
 	HasCommand(command string) bool
+	StatFile(path string) (FileStat, error)
 	FileContent(file string) string
 	LsDir(input string) []fs.DirEntry
 	RunCommand(command string, args ...string) (string, error)
+	RunCommandWithEnv(command string, envs []string, args ...string) (string, error)
 	RunShellCommand(shell, command string) string
 	ExecutionTime() float64
 	Flags() *Flags
 	BatteryState() (*battery.Info, error)
 	QueryWindowTitles(processName, windowTitleRegex string) (string, error)
+	QueryMediaPlayer(player string) (*MediaInfo, error)
 	WindowsRegistryKeyValue(key string) (*WindowsRegistryValue, error)
 	HTTPRequest(url string, body io.Reader, timeout int, requestModifiers ...http.RequestModifier) ([]byte, error)
 	IsWsl() bool
@@ -68,34 +83,58 @@ type Environment interface {
 }
 
 type Flags struct {
-	Type          string
-	PipeStatus    string
-	ConfigPath    string
-	PSWD          string
-	Shell         string
-	ShellVersion  string
-	PWD           string
-	AbsolutePWD   string
-	ErrorCode     int
-	PromptCount   int
-	Column        int
-	TerminalWidth int
-	ExecutionTime float64
-	StackCount    int
-	ConfigHash    uint64
-	JobCount      int
-	HasExtra      bool
-	Strict        bool
-	Debug         bool
-	Cleared       bool
-	NoExitCode    bool
-	Init          bool
-	Migrate       bool
-	Eval          bool
-	Escape        bool
-	IsPrimary     bool
-	Plain         bool
-	Force         bool
+	SegmentData    map[string]json.RawMessage
+	VIModes        []string
+	Type           string
+	PipeStatus     string
+	ConfigPath     string
+	PSWD           string
+	Shell          string
+	ShellVersion   string
+	PWD            string
+	AbsolutePWD    string
+	EnvData        json.RawMessage
+	ExecutionTime  float64
+	PromptCount    int
+	Column         int
+	TerminalWidth  int
+	MaxColumnsLess int
+	ErrorCode      int
+	StackCount     int
+	ConfigHash     uint64
+	JobCount       int
+	Cleared        bool
+	Strict         bool
+	Debug          bool
+	HasExtra       bool
+	NoExitCode     bool
+	Init           bool
+	Migrate        bool
+	Eval           bool
+	Escape         bool
+	IsPrimary      bool
+	Plain          bool
+	Force          bool
+	Streaming      bool
+	Interrupted    bool
+	// DataOnly cuts this environment off from the machine: every method that
+	// would read a file, list a directory, resolve a symlink, run a command,
+	// make a request or read an OS variable answers empty or errDataOnly (see
+	// Terminal's own methods). A segment still executes and still decides for
+	// itself whether it is enabled - it just finds nothing when it reaches
+	// out, so anything that depends on a real machine reports itself absent
+	// while anything derivable from the recorded data renders normally.
+	//
+	// Gating the environment rather than the segments is what makes the
+	// guarantee hold for code nobody audited: git's StashCount reads
+	// logs/refs/stash from a method the template calls, long after the
+	// recorded data has been restored, and no rule about recorded keys would
+	// have caught it.
+	//
+	// Off for an ordinary prompt render, where reaching the machine is the
+	// entire point; on for a caller rendering a config it was handed rather
+	// than one the user owns, such as the studio.
+	DataOnly bool
 }
 
 type CommandError struct {
@@ -111,6 +150,15 @@ type FileInfo struct {
 	ParentFolder string
 	Path         string
 	IsDir        bool
+}
+
+// FileStat is the on-disk identity of a file: its modification time (Unix
+// seconds) and size in bytes. Callers use it to key a cache entry on a file
+// rather than on a duration - the entry invalidates itself the moment either
+// value changes, with nothing time-based to guess about.
+type FileStat struct {
+	ModTime int64
+	Size    int64
 }
 
 type WindowsRegistryValueType string

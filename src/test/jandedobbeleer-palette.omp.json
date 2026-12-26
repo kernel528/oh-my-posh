@@ -17,7 +17,7 @@
           "background": "p:path",
           "foreground": "p:white",
           "powerline_symbol": "\ue0b0",
-          "properties": {
+          "options": {
             "folder_separator_icon": " \ue0b1 ",
             "home_icon": "~",
             "style": "folder"
@@ -37,10 +37,6 @@
           "foreground": "p:git-foreground",
           "leading_diamond": "\ue0b6",
           "powerline_symbol": "\ue0b0",
-          "properties": {
-            "fetch_status": true,
-            "fetch_upstream_icon": true
-          },
           "style": "powerline",
           "template": " {{ .UpstreamIcon }}{{ .HEAD }}{{if .BranchStatus }} {{ .BranchStatus }}{{ end }}{{ if .Working.Changed }} \uf044 {{ .Working.String }}{{ end }}{{ if and (.Working.Changed) (.Staging.Changed) }} |{{ end }}{{ if .Staging.Changed }} \uf046 {{ .Staging.String }}{{ end }}{{ if gt .StashCount 0 }} \ueb4b {{ .StashCount }}{{ end }} ",
           "trailing_diamond": "\ue0b4",
@@ -50,9 +46,6 @@
           "background": "p:node",
           "foreground": "p:white",
           "powerline_symbol": "\ue0b0",
-          "properties": {
-            "fetch_version": true
-          },
           "style": "powerline",
           "template": " \ue718 {{ if .PackageManagerIcon }}{{ .PackageManagerIcon }} {{ end }}{{ .Full }} ",
           "type": "node"
@@ -61,9 +54,6 @@
           "background": "p:go",
           "foreground": "p:black",
           "powerline_symbol": "\ue0b0",
-          "properties": {
-            "fetch_version": true
-          },
           "style": "powerline",
           "template": " \ue626 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} ",
           "type": "go"
@@ -72,9 +62,6 @@
           "background": "p:julia",
           "foreground": "p:black",
           "powerline_symbol": "\ue0b0",
-          "properties": {
-            "fetch_version": true
-          },
           "style": "powerline",
           "template": " \ue624 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} ",
           "type": "julia"
@@ -83,7 +70,7 @@
           "background": "p:python",
           "foreground": "p:black",
           "powerline_symbol": "\ue0b0",
-          "properties": {
+          "options": {
             "display_mode": "files",
             "fetch_virtual_env": false
           },
@@ -95,9 +82,8 @@
           "background": "p:ruby",
           "foreground": "p:white",
           "powerline_symbol": "\ue0b0",
-          "properties": {
-            "display_mode": "files",
-            "fetch_version": true
+          "options": {
+            "display_mode": "files"
           },
           "style": "powerline",
           "template": " \ue791 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} ",
@@ -107,9 +93,8 @@
           "background": "p:azfunc",
           "foreground": "p:white",
           "powerline_symbol": "\ue0b0",
-          "properties": {
-            "display_mode": "files",
-            "fetch_version": false
+          "options": {
+            "display_mode": "files"
           },
           "style": "powerline",
           "template": " \uf0e7{{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} ",
@@ -122,7 +107,7 @@
           ],
           "foreground": "p:white",
           "powerline_symbol": "\ue0b0",
-          "properties": {
+          "options": {
             "display_default": false
           },
           "style": "powerline",
@@ -140,7 +125,7 @@
         {
           "background": "p:executiontime",
           "foreground": "p:white",
-          "properties": {
+          "options": {
             "always_enabled": true
           },
           "style": "plain",
@@ -153,7 +138,7 @@
             "{{ if gt .Code 0 }}p:exit-red{{ end }}"
           ],
           "foreground": "p:white",
-          "properties": {
+          "options": {
             "always_enabled": true
           },
           "style": "diamond",
@@ -178,7 +163,7 @@
           "foreground": "p:black",
           "invert_powerline": true,
           "powerline_symbol": "\ue0b2",
-          "properties": {
+          "options": {
             "paused_icon": "\uf04c ",
             "playing_icon": "\uf04b "
           },
@@ -196,7 +181,7 @@
           "foreground": "p:white",
           "invert_powerline": true,
           "powerline_symbol": "\ue0b2",
-          "properties": {
+          "options": {
             "charged_icon": "\ue22f ",
             "charging_icon": "\ue234 ",
             "discharging_icon": "\ue231 "
@@ -252,5 +237,5 @@
     "white": "#FFFFFF",
     "ytm": "#1BD760"
   },
-  "version": 3
+  "version": 4
 }
